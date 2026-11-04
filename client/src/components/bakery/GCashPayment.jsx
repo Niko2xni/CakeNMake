@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { format } from 'date-fns';
-import { ChevronLeft, ShieldCheck, Smartphone, Lock, RotateCw, AlertTriangle } from 'lucide-react';
+import { ChevronLeft, ShieldCheck, Smartphone, Lock, RotateCw, AlertTriangle, Loader2, CheckCircle2, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { isWithinThirtyMinutePaymentCutoff } from '@/utils/maintenance';
@@ -23,18 +23,25 @@ export default function GCashPayment({ total, selectedDate, fulfillment, onPaid,
   const [openingChat, setOpeningChat] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submissionError, setSubmissionError] = useState('');
+  const [processingStage, setProcessingStage] = useState(1);
+  const [progressPercent, setProgressPercent] = useState(0);
   const isCutoff = isWithinThirtyMinutePaymentCutoff();
+
+  const isProcessing = paying || (submitting && !submitted && !submissionError);
 
   const submitOrder = async () => {
     setSubmitting(true);
     onBusyChange?.(true);
     setSubmissionError('');
+    setProgressPercent(88);
+    setProcessingStage(3);
     try {
       if (fulfillment !== undefined) {
         await onPaymentComplete?.(selectedDate, fulfillment);
       } else {
         await onPaymentComplete?.(selectedDate);
       }
+      setProgressPercent(100);
       setSubmitted(true);
     } catch (error) {
       setSubmissionError(error.message || 'Could not send your order. Please retry.');
@@ -47,11 +54,30 @@ export default function GCashPayment({ total, selectedDate, fulfillment, onPaid,
   const handlePay = () => {
     setPaying(true);
     onBusyChange?.(true);
-    setTimeout(() => {
+    setProgressPercent(25);
+    setProcessingStage(1);
+
+    const t1 = setTimeout(() => {
+      setProgressPercent(55);
+      setProcessingStage(2);
+    }, 550);
+
+    const t2 = setTimeout(() => {
+      setProgressPercent(80);
+      setProcessingStage(3);
+    }, 1150);
+
+    const t3 = setTimeout(() => {
       setDone(true);
       setPaying(false);
       void submitOrder();
-    }, 1800);
+    }, 1750);
+
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+    };
   };
 
   const openBakeryChat = async () => {
@@ -102,50 +128,139 @@ export default function GCashPayment({ total, selectedDate, fulfillment, onPaid,
       </div>
 
       {/* PayMongo / GCash UI */}
-      <div className="border border-border rounded-2xl overflow-hidden mb-4">
-        {/* PayMongo header */}
-        <div className="bg-[#0040C1] px-4 py-3 flex items-center justify-between">
-          <span className="text-white font-bold text-sm tracking-tight">PayMongo demo</span>
-          <Lock className="w-3.5 h-3.5 text-white/70" />
+      {!isProcessing && !done && (
+        <div className="border border-border rounded-2xl overflow-hidden mb-4">
+          {/* PayMongo header */}
+          <div className="bg-[#0040C1] px-4 py-3 flex items-center justify-between">
+            <span className="text-white font-bold text-sm tracking-tight">PayMongo demo</span>
+            <Lock className="w-3.5 h-3.5 text-white/70" />
+          </div>
+
+          <div className="p-4">
+            {/* GCash option */}
+            <div className="border-2 border-[#007DFF] bg-[#007DFF]/5 rounded-xl p-3 flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 rounded-xl bg-[#007DFF] flex items-center justify-center shrink-0">
+                <Smartphone className="w-5 h-5 text-white" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-bold text-sm text-[#007DFF]">GCash</p>
+                <p className="text-[10px] text-muted-foreground">Demo only · No GCash redirect or charge</p>
+              </div>
+              <div className="w-4 h-4 shrink-0 rounded-full border-2 border-[#007DFF] flex items-center justify-center">
+                <div className="w-2 h-2 rounded-full bg-[#007DFF]" />
+              </div>
+            </div>
+
+            {/* Reference code */}
+            <div className="bg-muted/50 rounded-lg px-3 py-2 mb-3">
+              <p className="text-[10px] text-muted-foreground mb-0.5">Demo reference · Not a payment receipt</p>
+              <p className="font-mono text-xs font-bold tracking-widest text-foreground break-all">{ref}</p>
+            </div>
+
+            <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground mb-3">
+              <ShieldCheck className="w-3 h-3 text-green-500 shrink-0" />
+              Simulated payment • No money will be collected
+            </div>
+
+            {/* Payment terms & liability disclosure */}
+            <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-2.5 text-[10.5px] text-amber-900 dark:text-amber-200 leading-snug">
+              <p className="font-semibold mb-0.5">⚠️ Fulfillment &amp; Payment Rules</p>
+              <p>
+                Paying this 50% down payment confirms your order slot. Preparation time depends on how long the cake is set to be made and is not constrained by 48 hours — you can pay the remaining balance (₱{total - downpayment}) 48 hours ahead to keep your selected schedule on time, or if paid later, the order will still proceed as the system does once paid, but the schedule will be delayed. The bakery will not release or deliver the cake without complete payment, and neither the platform nor the bakery is liable for non-fulfillment or delays due to unpaid balances.
+              </p>
+            </div>
+          </div>
         </div>
+      )}
 
-        <div className="p-4">
-          {/* GCash option */}
-          <div className="border-2 border-[#007DFF] bg-[#007DFF]/5 rounded-xl p-3 flex items-center gap-3 mb-3">
-            <div className="w-10 h-10 rounded-xl bg-[#007DFF] flex items-center justify-center shrink-0">
-              <Smartphone className="w-5 h-5 text-white" />
+      {isProcessing ? (
+        <div
+          role="status"
+          aria-label="Processing simulated GCash payment"
+          aria-live="polite"
+          className="border border-[#007DFF]/30 bg-gradient-to-b from-[#007DFF]/10 via-[#007DFF]/5 to-transparent rounded-2xl p-5 mb-4 space-y-4 animate-in fade-in zoom-in-95 duration-200"
+        >
+          <div className="flex flex-col items-center text-center space-y-2.5">
+            {/* Animated glowing spinner */}
+            <div className="relative w-16 h-16 flex items-center justify-center">
+              <div className="absolute inset-0 rounded-full bg-[#007DFF]/20 animate-ping opacity-60" />
+              <div className="absolute inset-0 rounded-full border-4 border-dashed border-[#007DFF]/40 animate-spin [animation-duration:5s]" />
+              <div className="w-12 h-12 rounded-full bg-[#007DFF] text-white flex items-center justify-center shadow-lg shadow-[#007DFF]/30">
+                <Loader2 className="w-6 h-6 animate-spin text-white" />
+              </div>
             </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-bold text-sm text-[#007DFF]">GCash</p>
-              <p className="text-[10px] text-muted-foreground">Demo only · No GCash redirect or charge</p>
+
+            <div className="space-y-1">
+              <h3 className="font-heading font-bold text-base text-foreground">
+                {processingStage === 1
+                  ? 'Connecting to GCash Gateway…'
+                  : processingStage === 2
+                  ? `Verifying Down Payment (₱${downpayment})…`
+                  : 'Securing Cake Slot with Bakery…'}
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Simulated GCash authorization in progress
+              </p>
             </div>
-            <div className="w-4 h-4 shrink-0 rounded-full border-2 border-[#007DFF] flex items-center justify-center">
-              <div className="w-2 h-2 rounded-full bg-[#007DFF]" />
+          </div>
+
+          {/* Visual Progress Bar */}
+          <div className="space-y-1.5 bg-background/80 rounded-xl p-3 border border-border/50">
+            <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#007DFF]" />
+                <span>Processing Payment</span>
+              </span>
+              <span className="text-[#007DFF] font-bold">{progressPercent}%</span>
+            </div>
+            <div className="w-full bg-muted rounded-full h-2.5 overflow-hidden p-0.5 border border-border/50">
+              <div
+                role="progressbar"
+                aria-valuenow={progressPercent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                className="bg-gradient-to-r from-[#007DFF] via-blue-500 to-emerald-500 h-full rounded-full transition-all duration-300 relative overflow-hidden"
+                style={{ width: `${Math.max(10, progressPercent)}%` }}
+              >
+                <div className="absolute inset-0 bg-[linear-gradient(90deg,transparent_0%,rgba(255,255,255,0.4)_50%,transparent_100%)] animate-pulse" />
+              </div>
             </div>
           </div>
 
-          {/* Reference code */}
-          <div className="bg-muted/50 rounded-lg px-3 py-2 mb-3">
-            <p className="text-[10px] text-muted-foreground mb-0.5">Demo reference · Not a payment receipt</p>
-            <p className="font-mono text-xs font-bold tracking-widest text-foreground break-all">{ref}</p>
+          {/* Micro-steps status */}
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className={`p-2 rounded-xl text-[10px] font-medium border transition-colors ${
+              processingStage >= 1
+                ? 'bg-[#007DFF]/10 border-[#007DFF]/30 text-[#007DFF]'
+                : 'bg-muted/40 border-border/30 text-muted-foreground'
+            }`}>
+              <span className="block font-bold">1. Gateway</span>
+              <span>Connected</span>
+            </div>
+            <div className={`p-2 rounded-xl text-[10px] font-medium border transition-colors ${
+              processingStage >= 2
+                ? 'bg-[#007DFF]/10 border-[#007DFF]/30 text-[#007DFF]'
+                : 'bg-muted/40 border-border/30 text-muted-foreground'
+            }`}>
+              <span className="block font-bold">2. Payment</span>
+              <span>{processingStage >= 2 ? 'Verified' : 'Pending'}</span>
+            </div>
+            <div className={`p-2 rounded-xl text-[10px] font-medium border transition-colors ${
+              processingStage >= 3
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600'
+                : 'bg-muted/40 border-border/30 text-muted-foreground'
+            }`}>
+              <span className="block font-bold">3. Booking</span>
+              <span>{submitted ? 'Confirmed' : processingStage >= 3 ? 'Securing' : 'Queued'}</span>
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground mb-3">
-            <ShieldCheck className="w-3 h-3 text-green-500 shrink-0" />
-            Simulated payment • No money will be collected
-          </div>
-
-          {/* Payment terms & liability disclosure */}
-          <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-2.5 text-[10.5px] text-amber-900 dark:text-amber-200 leading-snug">
-            <p className="font-semibold mb-0.5">⚠️ Fulfillment &amp; Payment Rules</p>
-            <p>
-              Paying this 50% down payment confirms your order slot. Preparation time depends on how long the cake is set to be made and is not constrained by 48 hours — you can pay the remaining balance (₱{total - downpayment}) 48 hours ahead to keep your selected schedule on time, or if paid later, the order will still proceed as the system does once paid, but the schedule will be delayed. The bakery will not release or deliver the cake without complete payment, and neither the platform nor the bakery is liable for non-fulfillment or delays due to unpaid balances.
-            </p>
-          </div>
+          <p className="text-[11px] text-center text-muted-foreground flex items-center justify-center gap-1.5 pt-0.5">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+            <span>Please keep this window open while we secure your booking…</span>
+          </p>
         </div>
-      </div>
-
-      {done ? (
+      ) : done ? (
         <div className="text-center py-2">
           <p className="text-2xl mb-1">🎉</p>
           <p className="font-heading font-bold text-sm text-green-600">{submitted ? 'Order submitted!' : 'Payment Verified'}</p>

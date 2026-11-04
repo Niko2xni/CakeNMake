@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   MousePointer2,
+  AlertTriangle,
   Link,
   Unlink,
   Trash2,
@@ -26,7 +27,26 @@ import {
   isCenterItemAtLimit,
   isPetitsFourStructure,
   pruneItemsCollidingWithVariation,
+  pruneItemsCollidingWithText,
+  computeActiveTextBounds,
+  isFootprintCollidingWithText,
+  getItemFootprint,
+  getCenterDecorScaleForStructure,
+  getTextSpaceUnits,
+  clampTextToSpaceLimit,
+  getTopTierRadiusFromConfig,
 } from '@/lib/cakeConfig';
+
+const FONTS = [
+  { id: 'script', label: 'Script' },
+  { id: 'handwritten', label: 'Handwritten' },
+];
+
+const TEXT_SLOT_CONFIGS = [
+  { id: 'top', label: 'Top Line', maxSpace: 18, maxLength: 18, placeholder: 'Happy 25th' },
+  { id: 'middle', label: 'Middle Line', maxSpace: 24, maxLength: 24, placeholder: 'Birthday' },
+  { id: 'bottom', label: 'Bottom Line', maxSpace: 18, maxLength: 18, placeholder: 'Sophia!' },
+];
 import DecorationPreview from './DecorationPreview';
 import SugarColorSection from './SugarColorSection';
 import CenterVariationIcon from './CenterVariationIcons';
@@ -352,10 +372,29 @@ export default function CenterSection({
   isStrawberryPickStep = false,
   isControlsInteractionStep = false,
   onControlsInteraction,
+  onWarning,
 }) {
   const mode = center.mode || 'decorations';
   const selectionMode = activeTool ? 'placement' : 'selection';
   const textColorMode = center.text?.colorMode || 'uniform';
+
+  const [warningNotice, setWarningNotice] = React.useState(null);
+  const warningTimerRef = React.useRef(null);
+
+  const showWarning = React.useCallback((message, type = 'warning') => {
+    if (warningTimerRef.current) clearTimeout(warningTimerRef.current);
+    setWarningNotice({ message, type });
+    onWarning?.(message);
+    warningTimerRef.current = setTimeout(() => {
+      setWarningNotice(null);
+    }, 4500);
+  }, [onWarning]);
+
+  React.useEffect(() => {
+    return () => {
+      if (warningTimerRef.current) clearTimeout(warningTimerRef.current);
+    };
+  }, []);
 
   // Click-to-arm: activeTool holds pending item and rotation.
   const armedCenterType = activeTool
@@ -379,7 +418,91 @@ export default function CenterSection({
 
   const switchToText = () => {
     onItemSelect?.(null);
-    onChange({ ...center, mode: 'text', textCategory: 'buttercream' });
+    const nextCategory = center.textCategory || 'piping';
+    if (nextCategory === 'piping' && center.text) {
+      const topRadius = getTopTierRadiusFromConfig({ structure });
+      const wouldPrune = pruneItemsCollidingWithText(placedItems, center.text, structure, topRadius);
+      if (wouldPrune.length < (placedItems || []).length) {
+        showWarning("Notice: Overlapping center decorations were removed to show the Piping Text.");
+      }
+      onPlacedItemsChange?.((currentItems) => {
+        return pruneItemsCollidingWithText(currentItems, center.text, structure, topRadius);
+      });
+    }
+    onChange({ ...center, mode: 'text', textCategory: nextCategory });
+  };
+
+  const setTextCategory = (category) => {
+    onItemSelect?.(null);
+    onSelectTool?.(null);
+    if (category === 'piping' && center.text) {
+      const topRadius = getTopTierRadiusFromConfig({ structure });
+      const wouldPrune = pruneItemsCollidingWithText(placedItems, center.text, structure, topRadius);
+      if (wouldPrune.length < (placedItems || []).length) {
+        showWarning("Notice: Overlapping center decorations were removed to show the Piping Text.");
+      }
+      onPlacedItemsChange?.((currentItems) => {
+        return pruneItemsCollidingWithText(currentItems, center.text, structure, topRadius);
+      });
+    }
+    onChange({ ...center, mode: 'text', textCategory: category });
+  };
+
+  const updateTextSlot = (slot, value) => {
+    const config = TEXT_SLOT_CONFIGS.find((c) => c.id === slot);
+    const maxSpace = config ? (config.maxSpace || 18) : 18;
+    const font = center.text?.font || 'script';
+    const clampedValue = clampTextToSpaceLimit(value, maxSpace, font);
+    const currentText = center.text || {};
+    const nextText = {
+      ...currentText,
+      [slot]: clampedValue,
+    };
+    const topRadius = getTopTierRadiusFromConfig({ structure });
+
+    // Prune any existing placed decorations/letters/variations that collide with the 2D text
+    const hasAnyText = Boolean(
+      (nextText.top || '').trim() ||
+      (nextText.middle || nextText.value || '').trim() ||
+      (nextText.bottom || '').trim()
+    );
+    if (hasAnyText) {
+      const wouldPrune = pruneItemsCollidingWithText(placedItems, nextText, structure, topRadius);
+      if (wouldPrune.length < (placedItems || []).length) {
+        showWarning("Notice: Overlapping center decorations were removed to show the Piping Text.");
+      }
+      onPlacedItemsChange?.((currentItems) => {
+        return pruneItemsCollidingWithText(currentItems, nextText, structure, topRadius);
+      });
+    }
+
+    onChange({
+      ...center,
+      mode: 'text',
+      textCategory: 'piping',
+      text: nextText,
+    });
+  };
+
+  const updateFont = (fontId) => {
+    const currentText = center.text || {};
+    const nextText = {
+      ...currentText,
+      font: fontId,
+      top: clampTextToSpaceLimit(currentText.top || '', 18, fontId),
+      middle: clampTextToSpaceLimit(currentText.middle || currentText.value || '', 24, fontId),
+      bottom: clampTextToSpaceLimit(currentText.bottom || '', 18, fontId),
+    };
+    const topRadius = getTopTierRadiusFromConfig({ structure });
+
+    onPlacedItemsChange?.((currentItems) =>
+      pruneItemsCollidingWithText(currentItems, nextText, structure, topRadius)
+    );
+
+    onChange({
+      ...center,
+      text: nextText,
+    });
   };
 
   const switchToVariations = () => {
@@ -478,11 +601,15 @@ export default function CenterSection({
 
   // Automatically switch tab if an item on the cake is selected
   React.useEffect(() => {
-    if (selectedCenterItem) {
+    if (selectedItemId === 'center-piping-text' || selectedItemId === 'piping-text') {
+      if (mode !== 'text' || center.textCategory !== 'piping') {
+        onChange({ ...center, mode: 'text', textCategory: 'piping' });
+      }
+    } else if (selectedCenterItem) {
       const isVariation = selectedCenterItem.source === 'variation' || selectedCenterItem.source?.startsWith('variation') || (typeof selectedCenterItem.id === 'string' && selectedCenterItem.id.startsWith('center-var-'));
       const isLetter = isLetterToolType(selectedCenterItem.type);
 
-      if (isLetter && mode !== 'text') {
+      if (isLetter && (mode !== 'text' || center.textCategory !== 'buttercream')) {
         onChange({ ...center, mode: 'text', textCategory: 'buttercream' });
       } else if (isVariation && mode !== 'variations') {
         onChange({ ...center, mode: 'variations' });
@@ -490,7 +617,7 @@ export default function CenterSection({
         onChange({ ...center, mode: 'decorations' });
       }
     }
-  }, [selectedCenterItem, mode]);
+  }, [selectedCenterItem, selectedItemId, mode, center.textCategory]);
 
   const resetVariationItems = () => {
     onItemSelect?.(null);
@@ -500,7 +627,7 @@ export default function CenterSection({
       if (currentSetId) {
         const variant = decoration.sets.find((s) => s.id === currentSetId);
         if (variant) {
-          const newItems = variant.placements.map((p, idx) => ({
+          const rawNewItems = variant.placements.map((p, idx) => ({
             id: `center-var-${decoration.id}-${Date.now()}-${idx}`,
             type: p.type || p.toolId || decoration.toolId,
             x: p.x,
@@ -512,10 +639,59 @@ export default function CenterSection({
             variationType: decoration.id,
             variationId: variant.id,
           }));
+
+          const topRadius = getTopTierRadiusFromConfig({ structure });
+          const textBounds = computeActiveTextBounds(center.text, topRadius);
+          const centerDecorScale = getCenterDecorScaleForStructure(structure);
+
+          let textRemoved = false;
+          let nextCenterText = center.text;
+          if (textBounds && textBounds.length > 0) {
+            const collidingSlots = new Set();
+            for (const b of textBounds) {
+              for (const item of rawNewItems) {
+                const fp = getItemFootprint(item, centerDecorScale);
+                if (isFootprintCollidingWithText(fp, [b])) {
+                  if (b.slot) collidingSlots.add(b.slot);
+                  else textRemoved = true;
+                }
+              }
+            }
+            if (collidingSlots.size > 0) {
+              textRemoved = true;
+              nextCenterText = { ...center.text };
+              collidingSlots.forEach((slot) => {
+                nextCenterText[slot] = '';
+                if (slot === 'middle' && nextCenterText.value) {
+                  nextCenterText.value = '';
+                }
+              });
+            } else if (textRemoved) {
+              nextCenterText = { ...center.text, top: '', middle: '', bottom: '', value: '' };
+            }
+          }
+
+          const withoutExisting = pruneItemsCollidingWithVariation(placedItems, rawNewItems, structure);
+          const decorationsRemoved = withoutExisting.length < (placedItems || []).length;
           onPlacedItemsChange?.((currentItems) => {
-            const withoutExisting = pruneItemsCollidingWithVariation(currentItems, newItems, structure);
-            return [...withoutExisting, ...newItems];
+            const pruned = pruneItemsCollidingWithVariation(currentItems, rawNewItems, structure);
+            return [...pruned, ...rawNewItems];
           });
+
+          if (textRemoved && decorationsRemoved) {
+            showWarning("Warning: Piping Text and overlapping decorations were removed to reset this variation.");
+          } else if (textRemoved) {
+            showWarning("Warning: The Piping Text was removed because this variation overlaps its space.");
+          } else if (decorationsRemoved) {
+            showWarning("Notice: Overlapping placed decorations were removed to reset this variation.");
+          }
+
+          if (textRemoved) {
+            onChange({
+              ...center,
+              text: nextCenterText,
+            });
+          }
           break;
         }
       }
@@ -585,7 +761,7 @@ export default function CenterSection({
     const variant = decoration.sets.find((s) => s.id === variantId);
     if (!variant) return;
 
-    const newItems = variant.placements.map((p, idx) => ({
+    const rawNewItems = variant.placements.map((p, idx) => ({
       id: `center-var-${decoration.id}-${Date.now()}-${idx}`,
       type: p.type || p.toolId || decoration.toolId,
       x: p.x,
@@ -598,15 +774,57 @@ export default function CenterSection({
       variationId: variant.id,
     }));
 
+    const topRadius = getTopTierRadiusFromConfig({ structure });
+    const textBounds = computeActiveTextBounds(center.text, topRadius);
+    const centerDecorScale = getCenterDecorScaleForStructure(structure);
+
+    let textRemoved = false;
+    let nextCenterText = center.text;
+    if (textBounds && textBounds.length > 0) {
+      const collidingSlots = new Set();
+      for (const b of textBounds) {
+        for (const item of rawNewItems) {
+          const fp = getItemFootprint(item, centerDecorScale);
+          if (isFootprintCollidingWithText(fp, [b])) {
+            if (b.slot) collidingSlots.add(b.slot);
+            else textRemoved = true;
+          }
+        }
+      }
+      if (collidingSlots.size > 0) {
+        textRemoved = true;
+        nextCenterText = { ...center.text };
+        collidingSlots.forEach((slot) => {
+          nextCenterText[slot] = '';
+          if (slot === 'middle' && nextCenterText.value) {
+            nextCenterText.value = '';
+          }
+        });
+      } else if (textRemoved) {
+        nextCenterText = { ...center.text, top: '', middle: '', bottom: '', value: '' };
+      }
+    }
+
+    const withoutExisting = pruneItemsCollidingWithVariation(placedItems, rawNewItems, structure);
+    const decorationsRemoved = withoutExisting.length < (placedItems || []).length;
+    onPlacedItemsChange?.((currentItems) => {
+      const pruned = pruneItemsCollidingWithVariation(currentItems, rawNewItems, structure);
+      return [...pruned, ...rawNewItems];
+    });
+
+    if (textRemoved && decorationsRemoved) {
+      showWarning("Warning: Piping Text and overlapping decorations were removed to place this variation.");
+    } else if (textRemoved) {
+      showWarning("Warning: The Piping Text was removed because this variation overlaps its space.");
+    } else if (decorationsRemoved) {
+      showWarning("Notice: Overlapping placed decorations were removed to place this variation.");
+    }
+
     onChange({
       ...center,
       mode: 'variations',
+      text: nextCenterText,
       variations: { [decoration.id]: variantId },
-    });
-
-    onPlacedItemsChange?.((currentItems) => {
-      const withoutExisting = pruneItemsCollidingWithVariation(currentItems, newItems, structure);
-      return [...withoutExisting, ...newItems];
     });
   };
 
@@ -816,6 +1034,18 @@ export default function CenterSection({
         </div>
       </div>
 
+      {warningNotice && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 p-2.5 text-xs text-amber-900 dark:text-amber-200 animate-in fade-in slide-in-from-top-1 duration-200"
+        >
+          <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <div className="flex-1 font-medium leading-snug">
+            {warningNotice.message}
+          </div>
+        </div>
+      )}
+
       {mode === 'decorations' && (
         <div className="space-y-4">
           {selectionMode === 'selection' && selectedItemId && isSelectedDecoration && (
@@ -926,73 +1156,164 @@ export default function CenterSection({
 
       {mode === 'text' && (
         <div className="space-y-4">
-          {selectionMode === 'selection' && selectedItemId && isSelectedLetter && (
-            <div className="flex items-center gap-1.5 rounded-lg bg-primary/10 border border-primary/20 px-2.5 py-1.5 text-xs text-primary">
-              <MousePointer2 className="w-3.5 h-3.5 shrink-0" />
-              <span>Text selected on cake</span>
-            </div>
-          )}
-
-          <ArmedItemControls
-            armedDesign={textControlsDesign}
-            previewColor={previewColor}
-            previewColorId={previewColorId}
-            armedRotation={textControlsRotation}
-            armedTilt={textControlsTilt}
-            armedRoll={textControlsRoll}
-            setArmedRotation={setArmedRotation}
-            setArmedTilt={setArmedTilt}
-            setArmedRoll={setArmedRoll}
-            onCancel={handleCancel}
-            onDelete={handleDelete}
-            canDelete={canDeleteText}
-            isControlsInteractionStep={isControlsInteractionStep}
-            onControlsInteraction={onControlsInteraction}
-          />
-
-          {placedLetterItems.length > 0 && (
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-xs text-muted-foreground">
-                {placedLetterItems.length}/50 placed{placedLetterItems.length >= 50 ? ' max' : ''}
-              </span>
-              <button
-                type="button"
-                onClick={clearLetterItems}
-                className="text-xs font-semibold text-destructive hover:underline"
-              >
-                Clear All
-              </button>
-            </div>
-          )}
-
-          <div className="space-y-3">
-            <LetterGroup
-              label="Uppercase"
-              letters={BUTTERCREAM_LETTERS_UPPER}
-              activeLetterToolId={activeLetterToolId}
-              armedToolId={armedCenterType}
-              disabled={isCenterItemAtLimit(placedItems, 'letterUpperA')}
-              onSelect={armLetterTool}
-              onContextMenu={deselectArmedTool}
-              textColorMode={textColorMode}
-              onToggleTextColorMode={() => setTextColorMode(textColorMode === 'individual' ? 'uniform' : 'individual')}
-              sugarColor={activeTextSugarColor}
-              onSugarColorChange={handleTextSugarColorChange}
-            />
-            <LetterGroup
-              label="Lowercase"
-              letters={BUTTERCREAM_LETTERS_LOWER}
-              activeLetterToolId={activeLetterToolId}
-              armedToolId={armedCenterType}
-              disabled={isCenterItemAtLimit(placedItems, 'letterLowerA')}
-              onSelect={armLetterTool}
-              onContextMenu={deselectArmedTool}
-              textColorMode={textColorMode}
-              onToggleTextColorMode={() => setTextColorMode(textColorMode === 'individual' ? 'uniform' : 'individual')}
-              sugarColor={activeTextSugarColor}
-              onSugarColorChange={handleTextSugarColorChange}
-            />
+          <div className="flex gap-1 bg-muted/40 rounded-xl p-1">
+            <button
+              type="button"
+              onClick={() => setTextCategory('piping')}
+              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 ${
+                (center.textCategory || 'piping') === 'piping' ? 'bg-card shadow text-foreground' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Piping Text (2D)
+            </button>
+            <button
+              type="button"
+              onClick={() => setTextCategory('buttercream')}
+              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 ${
+                center.textCategory === 'buttercream' ? 'bg-card shadow text-foreground' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Buttercream Letters
+            </button>
           </div>
+
+          {(center.textCategory || 'piping') === 'piping' && (
+            <div className="space-y-3">
+              {selectedItemId === 'center-piping-text' && (
+                <div className="flex items-center gap-1.5 rounded-lg bg-primary/10 border border-primary/20 px-2.5 py-1.5 text-xs text-primary">
+                  <MousePointer2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Piping Text selected on cake</span>
+                </div>
+              )}
+              {TEXT_SLOT_CONFIGS.map((slot) => {
+                const val = center.text?.[slot.id] !== undefined
+                  ? (center.text[slot.id] || '')
+                  : (slot.id === 'middle' ? (center.text?.value || '') : '');
+                const font = center.text?.font || 'script';
+                const usedSpace = getTextSpaceUnits(val, font);
+                const maxSpace = slot.maxSpace || 18;
+                const isAtLimit = usedSpace >= maxSpace;
+
+                return (
+                  <div key={slot.id}>
+                    <div className="flex justify-between items-center mb-1">
+                      <span className="text-xs font-medium text-foreground">{slot.label}</span>
+                      <span className={`text-[10px] ${isAtLimit ? 'text-amber-500 font-semibold' : 'text-muted-foreground'}`}>
+                        {Math.min(maxSpace, Math.round(usedSpace))}/{maxSpace} space{isAtLimit ? ' (max)' : ''}
+                      </span>
+                    </div>
+                    <input
+                      type="text"
+                      value={val}
+                      onChange={(e) => updateTextSlot(slot.id, e.target.value)}
+                      placeholder={slot.placeholder}
+                      className="w-full px-3 py-1.5 rounded-xl bg-muted text-sm text-foreground placeholder:text-muted-foreground border-2 border-transparent focus:border-primary/40 outline-none"
+                    />
+                  </div>
+                );
+              })}
+
+              <div className="pt-1">
+                <span className="text-xs text-muted-foreground mb-1.5 block">Font</span>
+                <div className="flex gap-1">
+                  {FONTS.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => updateFont(f.id)}
+                      className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 ${
+                        (center.text?.font || 'script') === f.id
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <SugarColorSection
+                  sugarColor={sugarColor}
+                  onChange={onSugarColorChange}
+                  showDefaultColorPicker
+                />
+              </div>
+            </div>
+          )}
+
+          {center.textCategory === 'buttercream' && (
+            <div className="space-y-4">
+              {selectionMode === 'selection' && selectedItemId && isSelectedLetter && (
+                <div className="flex items-center gap-1.5 rounded-lg bg-primary/10 border border-primary/20 px-2.5 py-1.5 text-xs text-primary">
+                  <MousePointer2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Text selected on cake</span>
+                </div>
+              )}
+
+              <ArmedItemControls
+                armedDesign={textControlsDesign}
+                previewColor={previewColor}
+                previewColorId={previewColorId}
+                armedRotation={textControlsRotation}
+                armedTilt={textControlsTilt}
+                armedRoll={textControlsRoll}
+                setArmedRotation={setArmedRotation}
+                setArmedTilt={setArmedTilt}
+                setArmedRoll={setArmedRoll}
+                onCancel={handleCancel}
+                onDelete={handleDelete}
+                canDelete={canDeleteText}
+                isControlsInteractionStep={isControlsInteractionStep}
+                onControlsInteraction={onControlsInteraction}
+              />
+
+              {placedLetterItems.length > 0 && (
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-xs text-muted-foreground">
+                    {placedLetterItems.length}/50 placed{placedLetterItems.length >= 50 ? ' max' : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={clearLetterItems}
+                    className="text-xs font-semibold text-destructive hover:underline"
+                  >
+                    Clear All
+                  </button>
+                </div>
+              )}
+
+              <div className="space-y-3">
+                <LetterGroup
+                  label="Uppercase"
+                  letters={BUTTERCREAM_LETTERS_UPPER}
+                  activeLetterToolId={activeLetterToolId}
+                  armedToolId={armedCenterType}
+                  disabled={isCenterItemAtLimit(placedItems, 'letterUpperA')}
+                  onSelect={armLetterTool}
+                  onContextMenu={deselectArmedTool}
+                  textColorMode={textColorMode}
+                  onToggleTextColorMode={() => setTextColorMode(textColorMode === 'individual' ? 'uniform' : 'individual')}
+                  sugarColor={activeTextSugarColor}
+                  onSugarColorChange={handleTextSugarColorChange}
+                />
+                <LetterGroup
+                  label="Lowercase"
+                  letters={BUTTERCREAM_LETTERS_LOWER}
+                  activeLetterToolId={activeLetterToolId}
+                  armedToolId={armedCenterType}
+                  disabled={isCenterItemAtLimit(placedItems, 'letterLowerA')}
+                  onSelect={armLetterTool}
+                  onContextMenu={deselectArmedTool}
+                  textColorMode={textColorMode}
+                  onToggleTextColorMode={() => setTextColorMode(textColorMode === 'individual' ? 'uniform' : 'individual')}
+                  sugarColor={activeTextSugarColor}
+                  onSugarColorChange={handleTextSugarColorChange}
+                />
+              </div>
+            </div>
+          )}
         </div>
       )}
 

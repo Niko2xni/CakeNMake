@@ -21,6 +21,7 @@ import {
   ChevronUp,
   Cloud,
   AlertCircle,
+  AlertTriangle,
   Wand2,
   Palette,
   Pencil,
@@ -595,22 +596,27 @@ export default function BakeryDesigner() {
   }, []);
 
   const handlePlacementBlocked = useCallback((reason) => {
-    if (reason === 'overlap' || reason === 'boundary' || reason === 'edge-overlap' || reason === 'text-overlap') {
-      if (overlapTimerRef.current) clearTimeout(overlapTimerRef.current);
-      let msg = "Can't place here — too close to another item";
-      if (reason === 'boundary') {
-        msg = "Can't place here — too close to the cake edge";
-      } else if (reason === 'edge-overlap') {
-        msg = "Can't place here — too close to the edge Ferrero Rocher";
-      } else if (reason === 'text-overlap') {
-        msg = "Can't place here — overlaps cake text";
-      }
-      setOverlapMessage(msg);
-      setOverlapWarning(true);
-      overlapTimerRef.current = setTimeout(() => {
-        setOverlapWarning(false);
-      }, 2000);
+    if (!reason) return;
+    if (overlapTimerRef.current) clearTimeout(overlapTimerRef.current);
+    let msg = "Can't place here — too close to another item";
+    if (typeof reason === 'string' && (reason.startsWith('Notice:') || reason.startsWith('Warning:') || reason.includes(' '))) {
+      msg = reason;
+    } else if (reason === 'boundary') {
+      msg = "Can't place here — too close to the cake edge";
+    } else if (reason === 'edge-overlap') {
+      msg = "Can't place here — too close to the edge Ferrero Rocher";
+    } else if (reason === 'text-overlap') {
+      msg = "Warning: Can't place here — Piping Text is in this space!";
+    } else if (reason === 'piece-limit') {
+      msg = "Only one decoration allowed per mini cake";
+    } else if (reason === 'limit') {
+      msg = "Maximum limit reached for this item";
     }
+    setOverlapMessage(msg);
+    setOverlapWarning(true);
+    overlapTimerRef.current = setTimeout(() => {
+      setOverlapWarning(false);
+    }, 3000);
   }, []);
 
   const handlePlace = useCallback((item) => {
@@ -678,6 +684,18 @@ export default function BakeryDesigner() {
       setActiveTool(null);
 
       setActiveTab('center');
+
+      if (id === 'center-piping-text' || id === 'piping-text') {
+        setCakeConfig((prev) => ({
+          ...prev,
+          center: {
+            ...(prev.center || {}),
+            mode: 'text',
+            textCategory: 'piping',
+          },
+        }));
+        return;
+      }
 
       setCakeConfig((prev) => {
         const items = prev.place?.items || [];
@@ -1101,8 +1119,9 @@ export default function BakeryDesigner() {
                 transition={{ duration: 0.18 }}
                 className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 pointer-events-none"
               >
-                <div className="bg-destructive text-destructive-foreground text-sm font-medium px-4 py-2 rounded-xl shadow-lg">
-                  {overlapMessage || "Can't place here — too close to another item"}
+                <div className="flex items-center gap-2 bg-destructive text-destructive-foreground text-sm font-medium px-4 py-2.5 rounded-xl shadow-xl border border-destructive/20">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-amber-300" />
+                  <span>{overlapMessage || "Can't place here — too close to another item"}</span>
                 </div>
               </motion.div>
             )}
@@ -1155,6 +1174,7 @@ export default function BakeryDesigner() {
             expandedSections={expandedSections}
             onExpandedSectionsChange={setExpandedSections}
             quote={quote}
+            onWarning={handlePlacementBlocked}
           />
         </div>
       </div>

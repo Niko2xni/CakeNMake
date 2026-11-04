@@ -456,6 +456,12 @@ const SUGAR_COLORS = [
   // Designer palette (formerly FROSTING_COLOR_PALETTE)
   { id: 'ivory', label: 'Ivory', hex: '#F4EEE1', price: 50, implemented: true },
   { id: 'blush', label: 'Blush', hex: '#E8C4C4', price: 50, implemented: true },
+  { id: 'yellow', label: 'Yellow', hex: '#FFD93D', price: 50, implemented: true },
+  { id: 'redVelvet', label: 'Red Velvet', hex: '#8B1E2B', price: 50, implemented: true },
+  { id: 'green', label: 'Green', hex: '#4CAF50', price: 50, implemented: true },
+  { id: 'blue', label: 'Blue', hex: '#2563EB', price: 50, implemented: true },
+  { id: 'skyBlue', label: 'Sky Blue', hex: '#7ECEF4', price: 50, implemented: true },
+  { id: 'orange', label: 'Orange', hex: '#FF8C42', price: 50, implemented: true },
   { id: 'sage', label: 'Sage', hex: '#A8B79A', price: 50, implemented: true },
   { id: 'navy', label: 'Navy', hex: '#2C3E5C', price: 60, implemented: true },
   { id: 'terracotta', label: 'Terracotta', hex: '#C1694F', price: 60, implemented: true },

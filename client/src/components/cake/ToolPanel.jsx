@@ -65,6 +65,7 @@ export default function ToolPanel({
   expandedSections: controlledExpandedSections,
   onExpandedSectionsChange,
   onClose,
+  onWarning,
 }) {
   const [internalAiThinking, setInternalAiThinking] = useState(false);
   const isAiBusy = Boolean(aiChatSession?.thinking || internalAiThinking);
@@ -949,6 +950,7 @@ export default function ToolPanel({
                           ...config,
                           sugarColorOverrides: { ...(config.sugarColorOverrides || {}), center: newSugarColor },
                         })}
+                        onWarning={onWarning}
                       />
                     </>
                   )}

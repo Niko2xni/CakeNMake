@@ -31,7 +31,7 @@ import { SUGAR_COLOR_MODES, SUGAR_COLORS } from '@/lib/cakeConfig';
 let lastColorPage = 0;
 
 export default function SugarColorSection({
-  sugarColor,
+  sugarColor = { mode: 'default', colorId: 'vanilla' },
   exteriorFinish,
   onChange,
   children,
@@ -76,13 +76,11 @@ export default function SugarColorSection({
   // picking "Pick Color → Vanilla" would just reproduce what Match
   // Flavor mode already gives for free from Exterior Finish's flavor, so
   // keeping them here was pure redundant clutter. When excludePatternColors
-  // is set, the six Pattern/multi-tone colors are dropped too, leaving
+  // is set, the Pattern/multi-tone colors are dropped, leaving
   // just the 12 flat colors (Plain accents + Designer palette).
-  // Temporarily hide ALL gradient/pattern colors (isPattern).
   const overrideColors = SUGAR_COLORS.filter((c) =>
     !c.isFlavorMirror && 
-    !(excludePatternColors && c.isPattern) &&
-    !c.isPattern // Temporarily hide ALL gradient colors
+    !(excludePatternColors && c.isPattern)
   );
   const defaultColors = SUGAR_COLORS.filter((c) => c.isFlavorMirror);
   const COLORS_PER_PAGE = 6;

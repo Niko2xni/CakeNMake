@@ -116,8 +116,8 @@ function PriceStepper({ label, value = 0, activeValue, onChange, disabled, step 
         )}
       </div>
 
-      <div className={`flex h-10 overflow-hidden rounded-xl border border-pink-100 bg-white transition-all ${
-        !disabled ? 'shadow-sm focus-within:border-pink-400 focus-within:ring-2 focus-within:ring-pink-100' : 'bg-pink-50/10'
+      <div className={`flex h-9 overflow-hidden rounded-lg border border-gray-200 bg-white transition-all ${
+        !disabled ? 'hover:border-gray-300 focus-within:border-pink-500 focus-within:ring-1 focus-within:ring-pink-500' : 'bg-gray-50'
       }`}>
         {!disabled && (
           <button
@@ -125,14 +125,14 @@ function PriceStepper({ label, value = 0, activeValue, onChange, disabled, step 
             disabled={min !== undefined && value <= min}
             onClick={() => applyStep(-step)}
             aria-label={`Decrease ${label}`}
-            className="flex w-10 shrink-0 items-center justify-center text-gray-500 hover:bg-pink-50 disabled:opacity-30 transition-colors"
+            className="flex w-8 shrink-0 items-center justify-center text-gray-500 hover:bg-gray-100 disabled:opacity-30 transition-colors"
           >
             <Minus className="h-3.5 w-3.5" />
           </button>
         )}
 
-        <div className={`relative flex flex-1 items-center ${!disabled ? 'border-x border-pink-100 bg-pink-50/20' : ''}`}>
-          <span className="pointer-events-none absolute left-3 text-xs font-semibold text-gray-400">₱</span>
+        <div className={`relative flex flex-1 items-center ${!disabled ? 'border-x border-gray-200 bg-gray-50/30' : ''}`}>
+          <span className="pointer-events-none absolute left-2.5 text-xs font-semibold text-gray-400">₱</span>
           <input
             type="number"
             min={min}
@@ -700,7 +700,7 @@ export default function BakeryPricing() {
 
   if (loading) {
     return (
-      <div role="status" aria-label="Loading bakery pricing rules" className="flex h-full flex-col gap-5 overflow-hidden">
+      <div role="status" aria-label="Loading bakery pricing rules" className="flex w-full flex-col gap-5 pb-36 sm:pb-44">
         <div className="flex items-center justify-between rounded-2xl border border-pink-100 bg-white p-5 shadow-sm">
           <div className="space-y-2"><Skeleton className="h-6 w-48" /><Skeleton className="h-4 w-72 max-w-full" /></div>
           <Skeleton className="h-10 w-32 rounded-xl" />
@@ -721,18 +721,18 @@ export default function BakeryPricing() {
   }
 
   return (
-    <div className="flex h-full flex-col gap-5 overflow-hidden">
+    <div className="flex w-full flex-col gap-5 pb-36 sm:pb-44">
       {/* Top Banner & Action Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-pink-100 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-6 pb-6 border-b border-gray-100">
         <div>
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <Coins className="h-5 w-5" />
             </span>
             <div>
-              <h1 className="text-xl font-bold text-gray-900">Bakery Pricing Rules</h1>
-              <p className="text-xs text-gray-500">
-                Configure rates for fundamentals, independent side & edge designs, and center decorations.
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">Bakery Pricing Rules</h1>
+              <p className="text-sm text-gray-500 mt-1">
+                Set rates for cake flavors, sizes, decorations, and text.
               </p>
             </div>
           </div>
@@ -806,10 +806,10 @@ export default function BakeryPricing() {
       )}
 
       {/* Main Content: Categories & Editor Grid */}
-      <div className="flex flex-1 min-h-0 flex-col gap-4 lg:flex-row">
+      <div className="flex w-full flex-col gap-5 md:flex-row items-start">
         {/* Left Column: Navigation Tabs */}
-        <div className="flex w-full flex-col gap-4 lg:w-80 shrink-0">
-          <div className="rounded-2xl border border-pink-100 bg-white p-3 shadow-sm space-y-1">
+        <div className="flex w-full md:w-72 lg:w-80 flex-col gap-4 shrink-0 md:sticky md:top-4">
+          <div className="space-y-1.5 py-1">
             {[
               { id: 'fundamentals', label: 'Fundamentals', icon: Cake, desc: 'Flavors & sizes (finishes included)' },
               { id: 'center', label: 'Center', icon: Tag, desc: 'Decorations & 3D text rates' },
@@ -841,84 +841,53 @@ export default function BakeryPricing() {
             })}
           </div>
 
-          {/* Quick Summary Card */}
-          <div className="rounded-2xl border border-pink-100 bg-gradient-to-br from-pink-50/50 to-white p-4 shadow-sm space-y-3">
-            <div className="flex items-center gap-2">
-              <Info className="h-4 w-4 text-primary shrink-0" />
-              <h3 className="text-xs font-bold text-gray-800">Pricing Architecture</h3>
+          {/* Quick Summary Card - Minimalist */}
+          <div className="rounded-xl border border-gray-200/80 bg-gray-50/50 p-4 space-y-2.5">
+            <div className="flex items-center gap-2 text-gray-800">
+              <Info className="h-4 w-4 text-pink-600 shrink-0" />
+              <h3 className="text-xs font-bold uppercase tracking-wider">Pricing Guide</h3>
             </div>
-            <ul className="text-[11px] text-gray-600 space-y-2 leading-relaxed">
+            <ul className="text-xs text-gray-600 space-y-1.5 leading-normal">
               <li className="flex items-start gap-1.5">
-                <span className="text-primary font-bold">•</span>
-                <span><strong>Fundamentals:</strong> Cake price starts from Sponge Flavor (6×4 base) + Size factor (+₱200/step). All finishes, fillings, drips, side wraps, and edge piping are included at ₱0.</span>
+                <span className="text-pink-600 font-bold">•</span>
+                <span><strong>Fundamentals:</strong> Base flavor + size factor per tier.</span>
               </li>
               <li className="flex items-start gap-1.5">
-                <span className="text-primary font-bold">•</span>
-                <span><strong>All-Inclusive Items:</strong> Finish styles (Naked, Frosted, Textured Buttercream), Filling, Drip, Side piping, and Edge borders have no separate setup — they are included at ₱0 extra charge.</span>
+                <span className="text-pink-600 font-bold">•</span>
+                <span><strong>Included (₱0):</strong> Finishes, fillings, drips, borders.</span>
               </li>
               <li className="flex items-start gap-1.5">
-                <span className="text-primary font-bold">•</span>
-                <span><strong>Center Toppings:</strong> 1–4 pcs = +₱200 flat; 5+ pcs = +₱300; 3D letters and large chocolate figures priced by bracket/piece.</span>
+                <span className="text-pink-600 font-bold">•</span>
+                <span><strong>Center:</strong> Quantity brackets & per-piece figures.</span>
               </li>
             </ul>
           </div>
         </div>
 
         {/* Right Column: Active Category Editor Panel */}
-        <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-pink-100 bg-white shadow-sm">
-          <CustomScrollbar className="flex-1" contentClassName="p-6 space-y-6">
+        <div className="flex-1 min-w-0 bg-white space-y-8 pl-0 md:pl-4">
             {/* 1. Fundamentals Tab */}
             {activeTab === 'fundamentals' && (
               <div className="space-y-6">
                 <div>
-                  <h2 className="text-base font-bold text-gray-900">Fundamentals Cake Pricing</h2>
+                  <h2 className="text-xl font-bold text-gray-900">Fundamentals Cake Pricing</h2>
                   <p className="text-xs text-gray-500">
                     Pricing is calculated from the Sponge Flavor or Custom Pick Color (6×4 base price) plus Size Factor add-ons. Finishes, fillings, drips, side wraps, and edge borders are included at ₱0.
                   </p>
                 </div>
 
-                {/* All-Inclusive Features Notice Banner */}
-                <div className="rounded-2xl border border-emerald-200/70 bg-gradient-to-r from-emerald-50/50 via-teal-50/30 to-pink-50/20 p-4 shadow-2xs">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
-                      <Sparkles className="h-5 w-5" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-sm font-bold text-emerald-950">Included Features (₱0 Standalone Setup)</h3>
-                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">All-Inclusive</span>
-                      </div>
-                      <p className="text-xs text-emerald-800/80 mt-0.5">
-                        The following components do not have separate price setups. They are included at no extra charge (₱0) in customer quotes and factored directly into the cake pricing:
-                      </p>
-                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-3">
-                        <div className="rounded-xl border border-emerald-200/50 bg-white/80 p-2.5">
-                          <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-700">Finishes</span>
-                          <span className="block text-xs font-bold text-gray-800">Included (₱0)</span>
-                          <span className="block text-[10.5px] text-gray-500 mt-0.5">Naked, Frosted, Textured</span>
-                        </div>
-                        <div className="rounded-xl border border-emerald-200/50 bg-white/80 p-2.5">
-                          <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-700">Filling</span>
-                          <span className="block text-xs font-bold text-gray-800">Included (₱0)</span>
-                          <span className="block text-[10.5px] text-gray-500 mt-0.5">All 6 core fillings</span>
-                        </div>
-                        <div className="rounded-xl border border-emerald-200/50 bg-white/80 p-2.5">
-                          <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-700">Drip</span>
-                          <span className="block text-xs font-bold text-gray-800">Included (₱0)</span>
-                          <span className="block text-[10.5px] text-gray-500 mt-0.5">All 18 drip variations</span>
-                        </div>
-                        <div className="rounded-xl border border-emerald-200/50 bg-white/80 p-2.5">
-                          <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-700">Side Piping</span>
-                          <span className="block text-xs font-bold text-gray-800">Included (₱0)</span>
-                          <span className="block text-[10.5px] text-gray-500 mt-0.5">All 42 side wraps & patterns</span>
-                        </div>
-                        <div className="rounded-xl border border-emerald-200/50 bg-white/80 p-2.5">
-                          <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-700">Edge Borders</span>
-                          <span className="block text-xs font-bold text-gray-800">Included (₱0)</span>
-                          <span className="block text-[10.5px] text-gray-500 mt-0.5">All 54 border trims & ruffles</span>
-                        </div>
-                      </div>
-                    </div>
+                {/* All-Inclusive Features Notice Banner - Minimalist */}
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2 text-emerald-950 font-bold">
+                    <Sparkles className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <span>Included at ₱0 Extra Charge:</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-emerald-900">
+                    <span className="bg-white border border-emerald-200 px-2.5 py-1 rounded-lg">Finishes</span>
+                    <span className="bg-white border border-emerald-200 px-2.5 py-1 rounded-lg">Fillings</span>
+                    <span className="bg-white border border-emerald-200 px-2.5 py-1 rounded-lg">Drips</span>
+                    <span className="bg-white border border-emerald-200 px-2.5 py-1 rounded-lg">Side Piping</span>
+                    <span className="bg-white border border-emerald-200 px-2.5 py-1 rounded-lg">Edge Borders</span>
                   </div>
                 </div>
 
@@ -937,7 +906,7 @@ export default function BakeryPricing() {
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 mt-3">
-                    <div className="rounded-2xl border border-pink-100 bg-white p-3.5 space-y-2 shadow-xs">
+                    <div className="rounded-xl border border-gray-200/80 bg-white p-3 space-y-2 hover:border-gray-300 transition-colors">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-gray-800">Plain</span>
                         <span className="text-[10px] text-gray-400">Classic</span>
@@ -952,7 +921,7 @@ export default function BakeryPricing() {
                       />
                     </div>
 
-                    <div className="rounded-2xl border border-pink-100 bg-white p-3.5 space-y-2 shadow-xs">
+                    <div className="rounded-xl border border-gray-200/80 bg-white p-3 space-y-2 hover:border-gray-300 transition-colors">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-gray-800">Vanilla</span>
                         <span className="text-[10px] text-gray-400">Standard</span>
@@ -967,7 +936,7 @@ export default function BakeryPricing() {
                       />
                     </div>
 
-                    <div className="rounded-2xl border border-pink-100 bg-white p-3.5 space-y-2 shadow-xs">
+                    <div className="rounded-xl border border-gray-200/80 bg-white p-3 space-y-2 hover:border-gray-300 transition-colors">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-gray-800">Cheese</span>
                         <span className="text-[10px] text-gray-400">Savory Sweet</span>
@@ -982,7 +951,7 @@ export default function BakeryPricing() {
                       />
                     </div>
 
-                    <div className="rounded-2xl border border-pink-100 bg-white p-3.5 space-y-2 shadow-xs">
+                    <div className="rounded-xl border border-gray-200/80 bg-white p-3 space-y-2 hover:border-gray-300 transition-colors">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-gray-800">Chocolate</span>
                         <span className="text-[10px] text-gray-400">Rich Cocoa</span>
@@ -997,7 +966,7 @@ export default function BakeryPricing() {
                       />
                     </div>
 
-                    <div className="rounded-2xl border border-pink-100 bg-white p-3.5 space-y-2 shadow-xs">
+                    <div className="rounded-xl border border-gray-200/80 bg-white p-3 space-y-2 hover:border-gray-300 transition-colors">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-gray-800">Strawberry</span>
                         <span className="text-[10px] text-gray-400">Berry Fruit</span>
@@ -1012,7 +981,7 @@ export default function BakeryPricing() {
                       />
                     </div>
 
-                    <div className="rounded-2xl border border-pink-100 bg-white p-3.5 space-y-2 shadow-xs">
+                    <div className="rounded-xl border border-gray-200/80 bg-white p-3 space-y-2 hover:border-gray-300 transition-colors">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-gray-800">Ube</span>
                         <span className="text-[10px] text-gray-400">Purple Yam</span>
@@ -1027,7 +996,7 @@ export default function BakeryPricing() {
                       />
                     </div>
 
-                    <div className="rounded-2xl border border-pink-100 bg-white p-3.5 space-y-2 shadow-xs">
+                    <div className="rounded-xl border border-gray-200/80 bg-white p-3 space-y-2 hover:border-gray-300 transition-colors">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-gray-800">Mocha</span>
                         <span className="text-[10px] text-gray-400">Coffee Cocoa</span>
@@ -1042,7 +1011,7 @@ export default function BakeryPricing() {
                       />
                     </div>
 
-                    <div className="rounded-2xl border border-pink-200 bg-pink-50/30 p-3.5 space-y-2 shadow-xs">
+                    <div className="rounded-xl border border-pink-200 bg-pink-50/20 p-3 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-primary">All Pick Colors</span>
                         <span className="text-[9.5px] font-bold text-pink-700 bg-pink-100 px-1.5 py-0.5 rounded">Custom Palette</span>
@@ -1069,7 +1038,7 @@ export default function BakeryPricing() {
                   </p>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 mt-3">
-                    <div className="rounded-2xl border border-pink-100 bg-white p-3.5 space-y-2 shadow-xs">
+                    <div className="rounded-xl border border-gray-200/80 bg-white p-3 space-y-2 hover:border-gray-300 transition-colors">
                       <div>
                         <span className="text-xs font-bold text-gray-800">6×4</span>
                         <span className="block text-[10px] text-gray-400 mt-0.5">Base default size</span>
@@ -1084,7 +1053,7 @@ export default function BakeryPricing() {
                       />
                     </div>
 
-                    <div className="rounded-2xl border border-pink-100 bg-white p-3.5 space-y-2 shadow-xs">
+                    <div className="rounded-xl border border-gray-200/80 bg-white p-3 space-y-2 hover:border-gray-300 transition-colors">
                       <div>
                         <span className="text-xs font-bold text-gray-800">8×6</span>
                         <span className="block text-[10px] text-gray-400 mt-0.5">+₱200 standard</span>
@@ -1099,7 +1068,7 @@ export default function BakeryPricing() {
                       />
                     </div>
 
-                    <div className="rounded-2xl border border-pink-100 bg-white p-3.5 space-y-2 shadow-xs">
+                    <div className="rounded-xl border border-gray-200/80 bg-white p-3 space-y-2 hover:border-gray-300 transition-colors">
                       <div>
                         <span className="text-xs font-bold text-gray-800">10×8</span>
                         <span className="block text-[10px] text-gray-400 mt-0.5">+₱400 standard</span>
@@ -1114,7 +1083,7 @@ export default function BakeryPricing() {
                       />
                     </div>
 
-                    <div className="rounded-2xl border border-pink-100 bg-white p-3.5 space-y-2 shadow-xs">
+                    <div className="rounded-xl border border-gray-200/80 bg-white p-3 space-y-2 hover:border-gray-300 transition-colors">
                       <div>
                         <span className="text-xs font-bold text-gray-800">12×10</span>
                         <span className="block text-[10px] text-gray-400 mt-0.5">+₱600 standard</span>
@@ -1131,30 +1100,16 @@ export default function BakeryPricing() {
                   </div>
                 </div>
 
-                {/* 2-Tier Dynamic Formula Card */}
-                <div className="rounded-2xl border border-pink-200/80 bg-gradient-to-br from-pink-50/40 via-white to-pink-50/20 p-5 space-y-3 shadow-xs">
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-pink-100 text-primary">
-                      <Layers2 className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-gray-900">2-Tier Dynamic Calculation Formula</h3>
-                      <p className="text-xs text-gray-500">How tiered custom cakes are priced automatically</p>
-                    </div>
+                {/* 2-Tier Dynamic Formula Card - Minimalist */}
+                <div className="rounded-xl border border-gray-200/80 bg-gray-50/50 p-4 space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <Layers2 className="h-4 w-4 text-pink-600 shrink-0" />
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-gray-800">2-Tier Pricing Formula</h3>
                   </div>
-
-                  <p className="text-xs text-gray-600 leading-relaxed">
-                    2-Tier cakes calculate both tiers dynamically using the exact rates above:
-                    <strong className="text-gray-900 block mt-1">
-                      Total = [Tier 1: Flavor Base + Size Add-on] + [Tier 2: Flavor Base + Size Add-on]
-                    </strong>
-                    All finishes, fillings, drips, side wraps, and edge piping for both tiers are completely included at ₱0.
-                  </p>
-
-                  <div className="rounded-xl border border-pink-100 bg-white p-3 text-xs text-gray-700 flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold">Example: 8×6 + 6×4 Vanilla Cake</span>
-                    <span className="font-bold text-primary text-sm">
-                      ₱550 (Tier 1: 350 + 200) + ₱350 (Tier 2: 350 + 0) = ₱900 Total Base
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-700">
+                    <span className="font-medium">Total = [Tier 1: Base + Size] + [Tier 2: Base + Size]</span>
+                    <span className="font-bold text-pink-700 bg-white px-2.5 py-1 rounded-lg border border-pink-200">
+                      e.g., 8×6 + 6×4 Vanilla = ₱550 + ₱350 = ₱900 Base
                     </span>
                   </div>
                 </div>
@@ -1196,7 +1151,7 @@ export default function BakeryPricing() {
                         }));
 
                         return (
-                          <div key={designId} className="rounded-2xl border border-pink-100 bg-pink-50/20 p-3.5 space-y-3">
+                          <div key={designId} className="rounded-xl border border-gray-200/80 bg-white p-3 space-y-2.5 hover:border-gray-300 transition-colors">
                             <h5 className="text-xs font-bold text-gray-800">{meta.label}</h5>
                             <p className="text-[10px] text-gray-500 leading-tight">{meta.description}</p>
 
@@ -1227,7 +1182,7 @@ export default function BakeryPricing() {
                       })}
 
                       {/* Chocolate Bear (Per-Piece Figure) in matching box size */}
-                      <div className="rounded-2xl border border-pink-100 bg-pink-50/20 p-3.5 space-y-3">
+                      <div className="rounded-xl border border-gray-200/80 bg-white p-3 space-y-2.5 hover:border-gray-300 transition-colors">
                         <h5 className="text-xs font-bold text-gray-800">Chocolate Bear</h5>
                         <p className="text-[10px] text-gray-500 leading-tight">Large sculpted 3D chocolate figure topper</p>
 
@@ -1281,7 +1236,7 @@ export default function BakeryPricing() {
                         }));
 
                         return (
-                          <div className="rounded-2xl border border-pink-100 bg-pink-50/20 p-3.5 space-y-3">
+                          <div className="rounded-xl border border-gray-200/80 bg-white p-3 space-y-2.5 hover:border-gray-300 transition-colors">
                             <h5 className="text-xs font-bold text-gray-800">3D Fondant Text</h5>
                             <p className="text-[10px] text-gray-500 leading-tight">Hand-placed individual 3D standing fondant letters</p>
 
@@ -1324,7 +1279,7 @@ export default function BakeryPricing() {
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {/* Controls */}
-                  <div className="rounded-2xl border border-pink-100 bg-pink-50/20 p-5 space-y-4">
+                  <div className="rounded-xl border border-gray-200/80 bg-white p-4 space-y-3.5">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-gray-700">Configure Test Cake</h3>
 
                     <div className="space-y-3">
@@ -1612,7 +1567,7 @@ export default function BakeryPricing() {
                   </div>
 
                   {/* Calculated Breakdown */}
-                  <div className="rounded-2xl border border-pink-100 bg-white p-5 shadow-sm space-y-4 flex flex-col justify-between">
+                  <div className="rounded-xl border border-gray-200/80 bg-white p-4 space-y-3.5 flex flex-col justify-between">
                     <div className="space-y-3">
                       <h3 className="text-xs font-bold uppercase tracking-wider text-gray-700">Estimated Breakdown</h3>
 
@@ -1742,7 +1697,7 @@ export default function BakeryPricing() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-pink-100 bg-pink-50/40 p-4 flex items-center justify-between">
+                    <div className="rounded-lg border border-pink-200 bg-pink-50/30 p-3 flex items-center justify-between">
                       <span className="text-sm font-bold text-gray-800">Total Customer Estimate</span>
                       <span className="text-xl font-extrabold text-primary">{money(simTotal)}</span>
                     </div>
@@ -1779,7 +1734,7 @@ export default function BakeryPricing() {
                       return (
                         <div
                           key={record._id || record.version}
-                          className="rounded-xl border border-pink-100 bg-white p-4 shadow-xs space-y-2.5 transition-all hover:border-pink-200"
+                          className="rounded-xl border border-gray-200/80 bg-white p-3.5 space-y-2 transition-colors hover:border-gray-300"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
@@ -1845,8 +1800,7 @@ export default function BakeryPricing() {
                 )}
               </div>
             )}
-          </CustomScrollbar>
-        </div>
+          </div>
       </div>
 
       {/* Publish Now and Schedule modals removed in favor of unified control panel */}

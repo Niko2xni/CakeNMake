@@ -160,6 +160,7 @@ describe('Orders', () => {
     await screen.findByText('Could not load payment information. Please try again.');
     expect(screen.getByText('Ana Cruz')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'All Time' }));
     await screen.findByText('₱4,000');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });

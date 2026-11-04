@@ -21,6 +21,11 @@ const ACCESSIBLE_STATUSES = ['ready', 'in_production', 'completed', 'complete'];
 export default function BakeryBlueprints() {
   const [records, setRecords] = useState([]);
   const [search, setSearch] = useState('');
+  const [displayLimit, setDisplayLimit] = useState(30);
+
+  useEffect(() => {
+    setDisplayLimit(30);
+  }, [search]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
@@ -89,14 +94,14 @@ export default function BakeryBlueprints() {
   });
 
   return (
-    <div className="h-full rounded-2xl border border-pink-100 shadow-xl bg-white flex flex-col overflow-hidden">
-      <header className="shrink-0 border-b border-pink-100 px-6 py-4 flex flex-wrap gap-4 justify-between items-center">
+    <div className="w-full bg-white flex flex-col pb-36 sm:pb-44">
+      <header className="border-b border-gray-100 pb-6 mb-2 flex flex-wrap gap-5 justify-between items-center">
         <div>
-          <h1 className="text-lg font-bold">Blueprints</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900">Blueprints</h1>
           <p className="text-sm text-gray-500">Production PDFs submitted after simulated payment confirmation</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-64 sm:w-80">
+          <div className="relative w-full sm:w-80 md:w-96">
             <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
             <input
               type="text"
@@ -104,7 +109,7 @@ export default function BakeryBlueprints() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search customer, cake, or status..."
-              className="h-9 w-full rounded-xl border border-pink-200 bg-pink-50/40 pl-9 pr-9 text-xs sm:text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:bg-white transition-all"
+              className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50/50 pl-10 pr-10 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:bg-white transition-all"
             />
             {search && (
               <button
@@ -120,15 +125,15 @@ export default function BakeryBlueprints() {
           <button
             type="button"
             onClick={() => setSideGalleryOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-pink-500 hover:bg-pink-600 text-white text-xs font-semibold shadow-sm transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-pink-500 hover:bg-pink-600 text-white text-sm font-semibold shadow-xs transition-colors"
           >
             <Palette className="w-4 h-4" />
             Preview 2D Patterns
           </button>
-          <button onClick={() => setRefresh((n) => n + 1)} className="text-sm font-medium text-pink-600 hover:text-pink-700 transition-colors">Refresh</button>
+          <button onClick={() => setRefresh((n) => n + 1)} className="text-sm font-semibold text-pink-600 hover:text-pink-700 px-3 py-2 rounded-lg hover:bg-pink-50 transition-colors">Refresh</button>
         </div>
       </header>
-      <CustomScrollbar className="flex-1" contentClassName="p-4 space-y-2">
+      <div className="py-4 space-y-2 w-full">
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         {loading && <div role="status" aria-label="Loading blueprints"><AdminRowsSkeleton count={6} /></div>}
         {!loading && !error && !records.length && <p className="text-sm text-gray-500 py-8 text-center">No blueprints submitted yet.</p>}
@@ -144,14 +149,14 @@ export default function BakeryBlueprints() {
             </button>
           </div>
         )}
-        {filteredRecords.map((record) => {
+        {filteredRecords.slice(0, displayLimit).map((record) => {
           const statusInfo = STATUS_CONFIG[record.status] || { label: record.status, className: 'text-pink-600' };
           const canAccess = ACCESSIBLE_STATUSES.includes(record.status);
           return (
-            <div key={record.id} className="flex flex-wrap items-center gap-4 rounded-xl border border-pink-100 px-4 py-3">
+            <div key={record.id} className="flex flex-wrap items-center gap-5 border-b border-gray-100 hover:bg-gray-50/60 py-4 px-3 bg-white transition-colors">
               <div className="flex-1 min-w-0">
                 <div className="flex gap-2 items-center">
-                  <p className="text-sm font-semibold">{record.customerName}</p>
+                  <p className="text-base font-bold text-gray-900">{record.customerName}</p>
                   <span className={`text-xs ${statusInfo.className}`}>{statusInfo.label}</span>
                 </div>
                 <p className="text-sm text-gray-600 truncate">{record.designName}</p>
@@ -160,14 +165,25 @@ export default function BakeryBlueprints() {
               </div>
               {canAccess && (
                 <div className="flex gap-2">
-                  <button disabled={busy === record.id} onClick={() => access(record, false)} className="text-xs px-3 py-1.5 rounded-full border border-pink-200 text-pink-600 hover:bg-pink-50 transition-colors disabled:opacity-50">View</button>
-                  <button disabled={busy === record.id} onClick={() => access(record, true)} className="text-xs px-3 py-1.5 rounded-full bg-pink-500 hover:bg-pink-600 text-white transition-colors disabled:opacity-50">Download</button>
+                  <button disabled={busy === record.id} onClick={() => access(record, false)} className="text-sm font-semibold px-4 py-2 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50">View</button>
+                  <button disabled={busy === record.id} onClick={() => access(record, true)} className="text-sm font-semibold px-4 py-2 rounded-xl bg-pink-500 hover:bg-pink-600 text-white shadow-xs transition-colors disabled:opacity-50">Download</button>
                 </div>
               )}
             </div>
           );
         })}
-      </CustomScrollbar>
+        {filteredRecords.length > displayLimit && (
+          <div className="pt-4 pb-8 text-center">
+            <button
+              type="button"
+              onClick={() => setDisplayLimit((prev) => prev + 30)}
+              className="w-full py-3 px-5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold transition-colors shadow-2xs"
+            >
+              Show more
+            </button>
+          </div>
+        )}
+      </div>
       {preview && <div role="dialog" aria-modal="true" aria-label="Blueprint PDF preview" className="fixed inset-0 z-50 bg-black/50 p-6 flex flex-col">
         <div className="bg-white px-4 py-3 flex justify-between rounded-t-xl"><p>{preview.title}</p><button onClick={() => setPreview(null)}>Close preview</button></div>
         <iframe title="Blueprint PDF" src={preview.url} className="flex-1 w-full bg-white rounded-b-xl" />

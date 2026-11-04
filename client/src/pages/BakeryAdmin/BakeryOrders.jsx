@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Banknote, TrendingUp, Clock, Palette } from 'lucide-react';
 import { bakeryApi, transactionApi } from '@/services/api';
@@ -138,39 +138,143 @@ export default function BakeryOrders() {
     await Promise.all([loadReservations({ silent: true }), loadPayments({ silent: true })]);
   }
 
-  const remainingBalance = summary
-    ? Math.max(0, (summary.totalRevenueExpected || 0) - (summary.totalDownPaymentsCollected || 0))
-    : 0;
+  const [revenuePeriod, setRevenuePeriod] = useState('today');
 
-  const cards = summary ? [
-    { label: 'Down Payments Collected', value: `₱${Number(summary.totalDownPaymentsCollected || 0).toLocaleString()}`, icon: Banknote },
-    { label: 'Total Order Value', value: `₱${Number(summary.totalRevenueExpected || 0).toLocaleString()}`, icon: TrendingUp },
-    { label: 'Remaining Balance Due', value: `₱${Number(remainingBalance).toLocaleString()}`, icon: Clock },
+  const periodStats = useMemo(() => {
+    if (!summary && (!payments || payments.length === 0)) {
+      return null;
+    }
+
+    if (revenuePeriod === 'all' || !payments || payments.length === 0) {
+      const down = Number(summary?.totalDownPaymentsCollected || 0);
+      const expected = Number(summary?.totalRevenueExpected || 0);
+      return {
+        downPayments: down,
+        expected,
+        balance: Math.max(0, expected - down),
+        periodLabel: 'All Time',
+        count: summary?.totalReservations ?? (payments ? payments.length : 0),
+      };
+    }
+
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth();
+    const currentDate = now.getDate();
+
+    const matchesPeriod = (isoDate) => {
+      if (!isoDate) return false;
+      const d = new Date(isoDate);
+      if (isNaN(d.getTime())) return false;
+      if (revenuePeriod === 'today') {
+        return (
+          d.getFullYear() === currentYear &&
+          d.getMonth() === currentMonth &&
+          d.getDate() === currentDate
+        );
+      }
+      if (revenuePeriod === 'month') {
+        return d.getFullYear() === currentYear && d.getMonth() === currentMonth;
+      }
+      if (revenuePeriod === 'year') {
+        return d.getFullYear() === currentYear;
+      }
+      return true;
+    };
+
+    const inPeriod = payments.filter((p) => {
+      const dateToCheck = p.createdAt || p.downPayment?.paidAt;
+      return matchesPeriod(dateToCheck);
+    });
+
+    const downPayments = inPeriod.reduce(
+      (sum, p) => sum + (p.downPayment?.isPaid ? Number(p.downPayment.amount || 0) : 0),
+      0
+    );
+    const expected = inPeriod.reduce((sum, p) => sum + Number(p.totalPrice || 0), 0);
+    const balance = Math.max(0, expected - downPayments);
+
+    const labels = {
+      today: 'Today',
+      month: 'This Month',
+      year: 'This Year',
+      all: 'All Time',
+    };
+
+    return {
+      downPayments,
+      expected,
+      balance,
+      periodLabel: labels[revenuePeriod] || 'Present',
+      count: inPeriod.length,
+    };
+  }, [payments, summary, revenuePeriod]);
+
+  const cards = periodStats ? [
+    { label: `Down Payments (${periodStats.periodLabel})`, value: `₱${Number(periodStats.downPayments).toLocaleString()}`, icon: Banknote },
+    { label: `Total Order Value (${periodStats.periodLabel})`, value: `₱${Number(periodStats.expected).toLocaleString()}`, icon: TrendingUp },
+    { label: `Remaining Balance (${periodStats.periodLabel})`, value: `₱${Number(periodStats.balance).toLocaleString()}`, icon: Clock },
   ] : [];
 
-  return <div className="cn-bakery-orders h-full min-h-[820px] rounded-2xl border border-pink-100 bg-white shadow-sm flex flex-col overflow-hidden">
-    <header className="shrink-0 border-b border-pink-100 px-4 py-4 sm:px-6 flex justify-between items-center">
+  return <div className="cn-bakery-orders w-full bg-white flex flex-col pb-36 sm:pb-44">
+    <header className="shrink-0 border-b border-gray-100 pb-6 mb-2 flex justify-between items-center">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-gray-900">Orders</h1>
-        <p className="text-sm text-gray-500">Manage cake reservations and payments</p>
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">Orders</h1>
+        <p className="text-sm sm:text-base text-gray-600 font-medium mt-0.5">Manage cake reservations and payments</p>
       </div>
       <button
         type="button"
         onClick={() => setSideGalleryOpen(true)}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-pink-500 hover:bg-pink-600 text-white text-xs font-semibold shadow-sm transition-colors"
+        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-pink-500 hover:bg-pink-600 text-white text-sm font-semibold shadow-xs transition-colors"
       >
         <Palette className="w-4 h-4" />
         Preview 2D Patterns
       </button>
     </header>
-    <div className="cn-order-summary shrink-0 grid grid-cols-1 sm:grid-cols-3 gap-2 px-4 py-3 sm:px-6 border-b border-pink-100">
-      {paymentsLoading ? [0, 1, 2].map((key) => <div key={key} className="space-y-2 rounded-xl border border-pink-100 p-3" aria-label="Loading order summary"><Skeleton className="h-3 w-2/3" /><Skeleton className="h-6 w-1/2" /></div>) : paymentsError ? <div className="sm:col-span-3"><LoadError message={paymentsError} onRetry={loadPayments} /></div> : cards.map(({ label, value, icon: Icon }) =>
-        <div key={label} className="rounded-xl border border-pink-100 bg-pink-50/50 px-3 py-2 flex items-center gap-3">
-          <Icon className="h-5 w-5 shrink-0 text-pink-500" />
-          <div><p className="text-xs text-gray-500">{label}</p><p className="text-base font-bold text-gray-900">{value}</p></div>
+    {/* Revenue Period Selector */}
+    <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 pt-5 pb-2 border-b border-gray-100">
+      <div className="flex items-center gap-2">
+        <span className="text-xs sm:text-sm font-bold text-gray-700">Revenue Period:</span>
+        <div className="inline-flex rounded-xl bg-gray-100/90 p-1 gap-1" role="group" aria-label="Revenue time period">
+          {[
+            { id: 'today', label: 'Today' },
+            { id: 'month', label: 'This Month' },
+            { id: 'year', label: 'This Year' },
+            { id: 'all', label: 'All Time' },
+          ].map((period) => (
+            <button
+              key={period.id}
+              type="button"
+              onClick={() => setRevenuePeriod(period.id)}
+              className={`px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all ${
+                revenuePeriod === period.id
+                  ? 'bg-white text-pink-600 shadow-2xs font-bold'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/50'
+              }`}
+            >
+              {period.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {periodStats && (
+        <span className="text-xs text-gray-500">
+          Showing {periodStats.periodLabel.toLowerCase()} ({periodStats.count} {periodStats.count === 1 ? 'order' : 'orders'})
+        </span>
+      )}
+    </div>
+
+    <div className="cn-order-summary shrink-0 grid grid-cols-1 sm:grid-cols-3 gap-6 py-6 border-b border-gray-100">
+      {paymentsLoading ? [0, 1, 2].map((key) => <div key={key} className="space-y-2 p-1" aria-label="Loading order summary"><Skeleton className="h-3 w-2/3" /><Skeleton className="h-6 w-1/2" /></div>) : paymentsError ? <div className="sm:col-span-3"><LoadError message={paymentsError} onRetry={loadPayments} /></div> : cards.map(({ label, value, icon: Icon }) =>
+        <div key={label} className="flex flex-col gap-1.5 py-1">
+          <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-gray-600">
+            <Icon className="h-4 w-4 text-pink-600" />
+            <span>{label}</span>
+          </div>
+          <p className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-gray-900">{value}</p>
         </div>)}
     </div>
-    <div className="shrink-0 flex gap-2 border-b border-pink-100 px-4" role="tablist" aria-label="Order views">
+    <div className="shrink-0 flex gap-8 border-b border-gray-100 mb-4" role="tablist" aria-label="Order views">
       {[['reservations', 'Reservations'], ['payments', 'Payment History']].map(([key, label], index) => <button
         key={key} type="button" role="tab" id={`orders-${key}-tab`} aria-controls={`orders-${key}-panel`}
         aria-selected={activeTab === key} tabIndex={activeTab === key ? 0 : -1}
@@ -182,7 +286,7 @@ export default function BakeryOrders() {
           changeTab(next);
           document.getElementById(`orders-${next}-tab`)?.focus();
         }}
-        className={`px-3 py-3 text-sm font-medium border-b-2 ${activeTab === key ? 'border-pink-500 text-pink-600' : 'border-transparent text-gray-500'}`}
+        className={`px-4 py-3.5 text-base sm:text-lg font-bold border-b-2 transition-all ${activeTab === key ? 'border-pink-500 text-pink-600' : 'border-transparent text-gray-500 hover:text-gray-800'}`}
       >{label}</button>)}
     </div>
     <section

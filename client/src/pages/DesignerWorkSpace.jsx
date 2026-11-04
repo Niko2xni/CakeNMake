@@ -10,7 +10,7 @@ import SendBakeryModal from '@/components/bakery/SendBakeryModal';
 import useDesignAiChat from '@/hooks/useDesignAiChat';
 import GuestAuthModal from '@/components/auth/GuestAuthModal';
 import DesignerTutorial, { TUTORIAL_STEPS } from '@/components/tutorial/DesignerTutorial';
-import { Home, X, Send, Cloud, CloudOff, Loader2, RotateCcw, RotateCw, SlidersHorizontal, HelpCircle, LogIn, AlertCircle } from 'lucide-react';
+import { Home, X, Send, Cloud, CloudOff, Loader2, RotateCcw, RotateCw, SlidersHorizontal, HelpCircle, LogIn, AlertCircle, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { blueprintApi, designApi, pricingApi, templateApi } from '@/services/api';
@@ -1242,22 +1242,27 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
   }, [handlePlaceUndo, handlePlaceRedo]);
 
   const handlePlacementBlocked = useCallback((reason) => {
-    if (reason === 'overlap' || reason === 'boundary' || reason === 'edge-overlap' || reason === 'text-overlap') {
-      if (overlapTimerRef.current) clearTimeout(overlapTimerRef.current);
-      let msg = "Can't place here — too close to another item";
-      if (reason === 'boundary') {
-        msg = "Can't place here — too close to the cake edge";
-      } else if (reason === 'edge-overlap') {
-        msg = "Can't place here — too close to the edge Ferrero Rocher";
-      } else if (reason === 'text-overlap') {
-        msg = "Can't place here — overlaps cake text";
-      }
-      setOverlapMessage(msg);
-      setOverlapWarning(true);
-      overlapTimerRef.current = setTimeout(() => {
-        setOverlapWarning(false);
-      }, 2000);
+    if (!reason) return;
+    if (overlapTimerRef.current) clearTimeout(overlapTimerRef.current);
+    let msg = "Can't place here — too close to another item";
+    if (typeof reason === 'string' && (reason.startsWith('Notice:') || reason.startsWith('Warning:') || reason.includes(' '))) {
+      msg = reason;
+    } else if (reason === 'boundary') {
+      msg = "Can't place here — too close to the cake edge";
+    } else if (reason === 'edge-overlap') {
+      msg = "Can't place here — too close to the edge Ferrero Rocher";
+    } else if (reason === 'text-overlap') {
+      msg = "Warning: Can't place here — Piping Text is in this space!";
+    } else if (reason === 'piece-limit') {
+      msg = "Only one decoration allowed per mini cake";
+    } else if (reason === 'limit') {
+      msg = "Maximum limit reached for this item";
     }
+    setOverlapMessage(msg);
+    setOverlapWarning(true);
+    overlapTimerRef.current = setTimeout(() => {
+      setOverlapWarning(false);
+    }, 3000);
   }, []);
 
   useEffect(() => {
@@ -1343,6 +1348,18 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
       setToolPanelModeUi('design');
       setPanelOpen(true);
       setActiveTab('center');
+
+      if (id === 'center-piping-text' || id === 'piping-text') {
+        setConfig((prev) => ({
+          ...prev,
+          center: {
+            ...(prev.center || {}),
+            mode: 'text',
+            textCategory: 'piping',
+          },
+        }));
+        return;
+      }
 
       setConfig((prev) => {
         const items = prev.place?.items || [];
@@ -1729,8 +1746,9 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
                 transition={{ duration: 0.18 }}
                 className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 pointer-events-none"
               >
-                <div className="bg-destructive text-destructive-foreground text-sm font-medium px-4 py-2 rounded-xl shadow-lg">
-                  {overlapMessage || "Can't place here — too close to another item"}
+                <div className="flex items-center gap-2 bg-destructive text-destructive-foreground text-sm font-medium px-4 py-2.5 rounded-xl shadow-xl border border-destructive/20">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-amber-300" />
+                  <span>{overlapMessage || "Can't place here — too close to another item"}</span>
                 </div>
               </motion.div>
             )}
@@ -1785,6 +1803,7 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
               onModeUiChange={handleModeUiChange}
               expandedSections={expandedSections}
               onExpandedSectionsChange={setExpandedSections}
+              onWarning={handlePlacementBlocked}
             />
           </div>
         )}

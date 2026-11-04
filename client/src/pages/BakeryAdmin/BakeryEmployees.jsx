@@ -12,6 +12,7 @@ const BakeryEmployees = () => {
 
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [displayLimit, setDisplayLimit] = useState(30);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
@@ -114,7 +115,7 @@ const BakeryEmployees = () => {
   }
 
   return (
-    <div className="p-4 sm:p-6 md:p-8 max-w-6xl mx-auto space-y-6">
+    <div className="p-4 sm:p-6 md:p-8 w-full space-y-6 pb-36 sm:pb-44">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
         <div>
@@ -226,16 +227,16 @@ const BakeryEmployees = () => {
         </div>
       </div>
 
-      {/* Role Breakdown Reference Card */}
-      <div className="bg-gradient-to-r from-pink-50 to-white p-5 rounded-2xl border border-pink-100 text-xs sm:text-sm text-gray-700 space-y-2">
-        <div className="font-bold text-pink-800 flex items-center gap-2">
+      {/* Role Breakdown Reference */}
+      <div className="border-l-4 border-pink-500 pl-5 py-2 text-xs sm:text-sm text-gray-700 space-y-3">
+        <div className="font-bold text-gray-900 flex items-center gap-2 text-sm">
           <Shield className="w-4 h-4 text-pink-600" />
           Role Authority Matrix
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
-          <div className="bg-white/80 p-3 rounded-xl border border-pink-100">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-1">
+          <div>
             <span className="font-semibold text-gray-900">Bakery Staff (Employee):</span>
-            <ul className="list-disc list-inside mt-1 space-y-0.5 text-gray-600">
+            <ul className="list-disc list-inside mt-1.5 space-y-1 text-gray-600">
               <li>Order & Reservation Management</li>
               <li>Customer Chat & Communication</li>
               <li>3D Blueprint Inspection</li>
@@ -244,9 +245,9 @@ const BakeryEmployees = () => {
               <li className="text-amber-700 font-medium">Read-only live pricing (no rate changes)</li>
             </ul>
           </div>
-          <div className="bg-white/80 p-3 rounded-xl border border-pink-100">
+          <div>
             <span className="font-semibold text-gray-900">Bakery Admin (Owner / Platform Admin):</span>
-            <ul className="list-disc list-inside mt-1 space-y-0.5 text-gray-600">
+            <ul className="list-disc list-inside mt-1.5 space-y-1 text-gray-600">
               <li>Everything Bakery Staff can do</li>
               <li className="text-pink-700 font-semibold">Full Price & Rate Control (Drafts, Schedules)</li>
               <li className="text-pink-700 font-semibold">Financial & Billing Overview</li>
@@ -258,8 +259,8 @@ const BakeryEmployees = () => {
       </div>
 
       {/* Employee List Table */}
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-        <div className="p-5 border-b border-gray-100 flex items-center justify-between">
+      <div className="w-full">
+        <div className="py-4 border-b border-gray-200 flex items-center justify-between">
           <h2 className="font-bold text-gray-800 text-lg">Active Bakery Accounts</h2>
           <span className="text-xs font-semibold px-2.5 py-1 bg-gray-100 text-gray-600 rounded-full">
             {employees.length} Members
@@ -278,7 +279,8 @@ const BakeryEmployees = () => {
             <p className="text-xs text-gray-400 mt-1">Use "Add Employee" above to grant staff access by email.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-gray-50/60 border-b border-gray-100 text-xs font-semibold text-gray-500 uppercase tracking-wider">
@@ -290,7 +292,7 @@ const BakeryEmployees = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 text-sm">
-                {employees.map((emp) => {
+                {employees.slice(0, displayLimit).map((emp) => {
                   const isCurrentSelf = String(account?._id) === String(emp._id);
                   const isStaff = emp.role === 'bakery_staff';
                   return (
@@ -371,6 +373,18 @@ const BakeryEmployees = () => {
               </tbody>
             </table>
           </div>
+          {employees.length > displayLimit && (
+            <div className="p-4 border-t border-gray-100 text-center bg-gray-50/40">
+              <button
+                type="button"
+                onClick={() => setDisplayLimit((prev) => prev + 30)}
+                className="px-6 py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold transition-all shadow-2xs"
+              >
+                Show more
+              </button>
+            </div>
+          )}
+          </>
         )}
       </div>
 
