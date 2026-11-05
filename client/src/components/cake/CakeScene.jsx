@@ -2526,9 +2526,11 @@ const CakeScene = React.forwardRef(function CakeScene({
       // below, after topY/topRadius are known, via buildGlazeGeometry.
       surfaceTreatmentMode = null,
       surfaceTreatmentColorHex = '#F6DEAB',
+      surfaceTreatmentColorId = null,
       surfaceTreatmentPattern = 'naturalTear2', // one of GLAZE_PATTERNS ids, see GLAZE_PATTERN_CARVES above
       layerSurfaceTreatmentModes = [],
       layerSurfaceTreatmentColors = [],
+      layerSurfaceTreatmentColorIds = [],
       layerSurfaceTreatmentPatterns = [],
       sideCheckeredPatternSetId = null,
       sideTrianglePatternSetId = null,
@@ -2676,6 +2678,9 @@ const CakeScene = React.forwardRef(function CakeScene({
         const glazeColor = isIndividual
           ? (layerSurfaceTreatmentColors?.[p] || surfaceTreatmentColorHex || '#FFF8E7')
           : (surfaceTreatmentColorHex || '#FFF8E7');
+        const glazeColorId = isIndividual
+          ? (layerSurfaceTreatmentColorIds?.[p] || surfaceTreatmentColorId || null)
+          : (surfaceTreatmentColorId || null);
         const glazePattern = isIndividual
           ? (layerSurfaceTreatmentPatterns?.[p] || surfaceTreatmentPattern || 'naturalTear2')
           : (surfaceTreatmentPattern || 'naturalTear2');
@@ -2788,7 +2793,7 @@ const CakeScene = React.forwardRef(function CakeScene({
 
         // Glaze
         if (pieceHasGlaze) {
-          const glazeMat = makeGlazeMaterial(glazeColor);
+          const glazeMat = makeGlazeMaterial(glazeColor, glazeColorId);
           glazeMat.clippingPlanes = pieceClipConfig.drip.planes;
           glazeMat.clipIntersection = pieceClipConfig.drip.clipIntersection;
           glazeMat.clipShadows = true;
@@ -4276,6 +4281,9 @@ const CakeScene = React.forwardRef(function CakeScene({
         color: isIndividual
           ? (layerSurfaceTreatmentColors[i] || '#F6DEAB')
           : surfaceTreatmentColorHex,
+        colorId: isIndividual
+          ? (layerSurfaceTreatmentColorIds[i] || null)
+          : surfaceTreatmentColorId,
         mode: isIndividual ? (layerSurfaceTreatmentModes[i] || null) : surfaceTreatmentMode,
         pattern: isIndividual ? (layerSurfaceTreatmentPatterns[i] || 'longGaps') : surfaceTreatmentPattern,
         sideDecor: tierHasSideDecor,
@@ -4737,7 +4745,7 @@ const CakeScene = React.forwardRef(function CakeScene({
             : undefined,
         },
       );
-      const glazeMat = makeGlazeMaterial(surfaceTreatmentColorHex);
+      const glazeMat = makeGlazeMaterial(surfaceTreatmentColorHex, surfaceTreatmentColorId);
       glazeMat.clippingPlanes = overallClipConfig.drip.planes;
       glazeMat.clipIntersection = overallClipConfig.drip.clipIntersection;
       glazeMat.clipShadows = true;
@@ -4806,7 +4814,7 @@ const CakeScene = React.forwardRef(function CakeScene({
               : undefined,
           },
         );
-        const glazeMat = makeGlazeMaterial(descriptor.color);
+        const glazeMat = makeGlazeMaterial(descriptor.color, descriptor.colorId);
         glazeMat.clippingPlanes = tierClipConfig.drip.planes;
         glazeMat.clipIntersection = tierClipConfig.drip.clipIntersection;
         glazeMat.clipShadows = true;
@@ -4859,7 +4867,7 @@ const CakeScene = React.forwardRef(function CakeScene({
               : undefined,
           },
         );
-        const glazeMat = makeGlazeMaterial(descriptor.color);
+        const glazeMat = makeGlazeMaterial(descriptor.color, descriptor.colorId);
         glazeMat.clippingPlanes = overallClipConfig.drip.planes;
         glazeMat.clipIntersection = overallClipConfig.drip.clipIntersection;
         glazeMat.clipShadows = true;

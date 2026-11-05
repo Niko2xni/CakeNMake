@@ -1,4 +1,5 @@
 const { randomUUID } = require('node:crypto');
+const { jsPDF } = require('jspdf');
 const { createAuthEmailDelivery } = require('./authEmailDelivery');
 const User = require('../models/User');
 const Platform = require('../models/Platform');
@@ -32,6 +33,210 @@ function safeHeader(value) {
   return String(value ?? '').replace(/[\r\n]+/g, ' ').trim();
 }
 
+/**
+ * Builds an authentic 100% black-and-white POS thermal cash register receipt PDF buffer.
+ * Uses monospaced Courier font, ASCII line borders, and pure black-and-white formatting.
+ */
+function generateBlackWhiteReceiptPdfBuffer(reservation = {}, {
+  role = 'customer',
+  user = null,
+  platform = null,
+  status = null,
+} = {}) {
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const PAGE_W = 210;
+  const MARGIN = 20;
+  const CONTENT_W = PAGE_W - (MARGIN * 2);
+
+  const resId = String(reservation._id || reservation.id || 'ORDER');
+  const orderRef = resId.slice(-8).toUpperCase();
+  const invoiceNum = `INV-${orderRef}`;
+  const statusSlug = String(status || reservation.status || 'confirmed')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'confirmed';
+  const effectiveStatus = statusSlug.replace(/-/g, ' ').toUpperCase();
+
+  const customerUser = user || reservation.user || {};
+  const customerName = customerUser.displayName || customerUser.name || (customerUser.email ? customerUser.email.split('@')[0] : 'Customer');
+
+  const bakeryPlatform = platform || reservation.platform || {};
+  const bakeryName = ((bakeryPlatform.name && bakeryPlatform.name !== 'Mamshie Bakery') ? bakeryPlatform.name : 'AH TINAPS BAKESHOP').toUpperCase();
+
+  const designName = reservation.designName || 'Custom Cake Design';
+  const pickupDate = reservation.pickupDate ? formatDate(reservation.pickupDate) : 'Scheduled Date';
+  const orderDate = reservation.createdAt ? formatDate(reservation.createdAt) : formatDate(new Date());
+
+  const totalNum = Number(reservation.totalPrice || 0);
+  const downPaymentAmount = Number(reservation.downPayment?.amount || Math.ceil(totalNum / 2));
+  const downPaymentPaid = reservation.downPayment?.isPaid !== false;
+  const rawDownRef = reservation.downPayment?.paymentReference;
+  const downPaymentRef = (rawDownRef && rawDownRef !== 'simulated_checkout')
+    ? rawDownRef
+    : (downPaymentPaid ? `DEMO-DP-${downPaymentAmount}-${orderRef.slice(-6)}` : 'Pending');
+
+  const isPaidInFull = Boolean(reservation.finalPayment?.isPaid)
+    || reservation.status === 'completed'
+    || statusSlug === 'completed'
+    || (totalNum > 0 && totalNum <= downPaymentAmount && downPaymentPaid);
+  const balancePaidAmount = Number(reservation.finalPayment?.amount || Math.max(0, totalNum - downPaymentAmount));
+  const remainingBalance = isPaidInFull ? 0 : Math.max(0, totalNum - downPaymentAmount);
+  const finalPaymentRef = reservation.finalPayment?.paymentReference || (isPaidInFull ? 'Full Payment Settled' : null);
+
+  const fulfillment = reservation.fulfillment || {};
+  const isDelivery = fulfillment.type === 'delivery';
+
+  // Pure black ink & monospaced styling
+  doc.setTextColor(0, 0, 0);
+  doc.setDrawColor(0, 0, 0);
+  doc.setFont('courier', 'bold');
+
+  const boxX = MARGIN + 10;
+  const boxW = CONTENT_W - 20;
+  let y = 20;
+
+  // Header
+  doc.setFontSize(13);
+  doc.text(bakeryName, PAGE_W / 2, y, { align: 'center' });
+  y += 5;
+
+  doc.setFont('courier', 'normal');
+  doc.setFontSize(8.5);
+  doc.text('MANDALUYONG CITY, METRO MANILA, PHILIPPINES', PAGE_W / 2, y, { align: 'center' });
+  y += 4;
+  doc.text('CAKENMAKE 3D BAKERY PLATFORM', PAGE_W / 2, y, { align: 'center' });
+  y += 4;
+  doc.setFont('courier', 'bold');
+  doc.text('*** OFFICIAL CASH REGISTER & ORDER RECEIPT ***', PAGE_W / 2, y, { align: 'center' });
+  y += 5;
+
+  const lineDashed = '----------------------------------------------------------';
+  const lineDouble = '==========================================================';
+
+  doc.setFont('courier', 'normal');
+  doc.setFontSize(8.5);
+  doc.text(lineDouble, PAGE_W / 2, y, { align: 'center' });
+  y += 5;
+
+  const printPair = (left, right) => {
+    doc.text(left, boxX + 4, y);
+    doc.text(right, boxX + boxW - 4, y, { align: 'right' });
+    y += 4.5;
+  };
+
+  printPair(`RECEIPT NO: ${invoiceNum}`, `ORDER REF: #${orderRef}`);
+  printPair(`DATE ISSUED: ${orderDate}`, `STATUS: ${effectiveStatus}`);
+  printPair(`CUSTOMER: ${customerName.slice(0, 24)}`, `ROLE: ${role.toUpperCase()} COPY`);
+  printPair(`DESIGN: ${designName.slice(0, 24)}`, `TARGET: ${pickupDate}`);
+  printPair(`FULFILLMENT: ${isDelivery ? 'COURIER DELIVERY' : 'STORE PICKUP'}`, `DEST: ${isDelivery ? (fulfillment.address || 'DELIVERY').slice(0, 18) : 'AH TINAPS STORE'}`);
+
+  doc.text(lineDashed, PAGE_W / 2, y, { align: 'center' });
+  y += 5;
+
+  // Table header
+  doc.setFont('courier', 'bold');
+  doc.text('ITEM DESCRIPTION', boxX + 4, y);
+  doc.text('QTY', boxX + boxW - 40, y, { align: 'center' });
+  doc.text('AMOUNT', boxX + boxW - 4, y, { align: 'right' });
+  y += 4;
+
+  doc.setFont('courier', 'normal');
+  doc.text(lineDashed, PAGE_W / 2, y, { align: 'center' });
+  y += 4.5;
+
+  // Extract items from snapshot if present
+  const lineItems = Array.isArray(reservation.pricingSnapshot?.lineItems) && reservation.pricingSnapshot.lineItems.length > 0
+    ? reservation.pricingSnapshot.lineItems.map((li) => ({
+        label: li.label || 'Custom Cake Specification',
+        quantity: li.quantity || 1,
+        total: Number(li.lineTotalMinor ? li.lineTotalMinor / 100 : 0),
+        details: Array.isArray(li.details) ? li.details : [],
+      }))
+    : [{
+        label: `${designName} (3D Custom Cake)`,
+        quantity: 1,
+        total: totalNum,
+        details: [`Scheduled Date: ${pickupDate}`, `Fulfillment: ${isDelivery ? 'Courier Delivery' : 'Bakery Pickup'}`],
+      }];
+
+  lineItems.forEach((item) => {
+    doc.setFont('courier', 'bold');
+    doc.text(item.label.slice(0, 32), boxX + 4, y);
+    doc.setFont('courier', 'normal');
+    doc.text(String(item.quantity || 1), boxX + boxW - 40, y, { align: 'center' });
+    doc.text(`PHP ${formatPesos(item.total)}`, boxX + boxW - 4, y, { align: 'right' });
+    y += 4;
+
+    if (item.details && item.details.length > 0) {
+      item.details.forEach((det) => {
+        doc.text(`  * ${det.slice(0, 42)}`, boxX + 4, y);
+        y += 3.5;
+      });
+    }
+  });
+
+  doc.text(lineDashed, PAGE_W / 2, y, { align: 'center' });
+  y += 5;
+
+  // Totals & Payment
+  doc.setFont('courier', 'bold');
+  printPair('TOTAL AMOUNT:', `PHP ${formatPesos(totalNum)}`);
+  doc.setFont('courier', 'normal');
+
+  if (downPaymentPaid) {
+    printPair('DOWN PAYMENT (50%):', `PAID -PHP ${formatPesos(downPaymentAmount)}`);
+    doc.text(`  Ref: ${downPaymentRef.slice(0, 36)}`, boxX + 4, y);
+    y += 4;
+  } else {
+    printPair('DOWN PAYMENT (50%):', `PENDING PHP ${formatPesos(downPaymentAmount)}`);
+  }
+
+  if (isPaidInFull || remainingBalance === 0) {
+    printPair('REMAINING BALANCE (50%):', `PAID -PHP ${formatPesos(balancePaidAmount)}`);
+    if (finalPaymentRef) {
+      doc.text(`  Ref: ${finalPaymentRef.slice(0, 36)}`, boxX + 4, y);
+      y += 4;
+    }
+  } else {
+    printPair('REMAINING BALANCE (50%):', `UNPAID PHP ${formatPesos(remainingBalance)}`);
+  }
+
+  doc.text(lineDashed, PAGE_W / 2, y, { align: 'center' });
+  y += 5;
+
+  doc.setFont('courier', 'bold');
+  doc.setFontSize(9.5);
+  if (isPaidInFull || remainingBalance === 0) {
+    printPair('OUTSTANDING BALANCE:', 'PHP 0.00 (SETTLED)');
+  } else {
+    printPair('OUTSTANDING BALANCE:', `PHP ${formatPesos(remainingBalance)}`);
+  }
+  doc.setFontSize(8.5);
+  doc.setFont('courier', 'normal');
+
+  doc.text(lineDouble, PAGE_W / 2, y, { align: 'center' });
+  y += 6;
+
+  // Bottom Notice
+  doc.setFontSize(7.5);
+  doc.text('PRESENT THIS RECEIPT OR YOUR ORDER REF AT THE BAKERY', PAGE_W / 2, y, { align: 'center' });
+  y += 4;
+  doc.text(`THANK YOU FOR YOUR ORDER WITH ${bakeryName}!`, PAGE_W / 2, y, { align: 'center' });
+  y += 4;
+  doc.text(`GENERATED ON: ${formatDate(new Date())}`, PAGE_W / 2, y, { align: 'center' });
+  y += 5;
+  doc.text(lineDouble, PAGE_W / 2, y, { align: 'center' });
+
+  const filename = `cakenmake-receipt-${orderRef.toLowerCase()}-${statusSlug}-${role}.pdf`;
+  const buffer = Buffer.from(doc.output('arraybuffer'));
+  return { filename, buffer };
+}
+
 function buildEmailContent({
   orderRef = 'CONFIRMED',
   customerName,
@@ -44,6 +249,7 @@ function buildEmailContent({
   paymentReference,
   isDownPaymentPaid = true,
   status = 'Confirmed',
+  receiptFilename,
 }) {
   const displayBakeryName = (!bakeryName || bakeryName === 'Mamshie Bakery')
     ? 'AH TINAPS BAKESHOP'
@@ -52,6 +258,10 @@ function buildEmailContent({
   const downPaymentNote = isDownPaymentPaid ? '(Paid)' : '(Pending verification)';
   const balanceNote = '(Pay 48h ahead to keep schedule; later payment may delay schedule)';
   const statusDisplay = isDownPaymentPaid ? 'Confirmed' : (status || 'Pending Down Payment');
+
+  const cleanOrderRef = String(orderRef || 'confirmed').slice(-8).toLowerCase();
+  const statusSlug = String(status || 'confirmed').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'confirmed';
+  const resolvedReceiptFilename = receiptFilename || `cakenmake-receipt-${cleanOrderRef}-${statusSlug}-customer.pdf`;
 
   const text = `Hello ${customerName},
 
@@ -68,14 +278,18 @@ ${paymentReference ? `• Payment Reference: ${paymentReference}\n` : ''}• Rem
 • Status: ${statusDisplay}
 
 ----------------------------------------------------
-🧾 ORDER PICKUP SLIP (Optional for collection)
+🧾 OFFICIAL BLACK & WHITE RECEIPT (Attached)
+Receipt No: INV-${orderRef}
 Order Reference: #${orderRef}
 Cake: "${designName}"
 Bakery Store: ${displayBakeryName}
 Scheduled Date: ${deliveryDate}
+Status: ${statusDisplay}
+Total Amount: ₱${totalPrice}
 Down Payment: ₱${downPayment} ${downPaymentNote}
 Remaining Balance on Pickup: ₱${remainingBalance}
-(Showing this slip is optional. You can simply show this email, mention your order reference, or state your name at the counter.)
+Attachment: ${resolvedReceiptFilename}
+(An authentic black & white PDF receipt is attached to this email. Showing this receipt or stating your order reference is completely optional when claiming your cake.)
 ----------------------------------------------------
 
 Important Note:
@@ -89,7 +303,7 @@ Thank you,
 The CakeNMake Team`;
 
   const values = Object.fromEntries(Object.entries({
-    subject, orderRef, customerName, designName, bakeryName: displayBakeryName, deliveryDate, totalPrice, downPayment, remainingBalance, paymentReference: paymentReference || '', statusDisplay, downPaymentNote, balanceNote,
+    subject, orderRef, customerName, designName, bakeryName: displayBakeryName, deliveryDate, totalPrice, downPayment, remainingBalance, paymentReference: paymentReference || '', statusDisplay, downPaymentNote, balanceNote, receiptFilename: resolvedReceiptFilename,
   }).map(([key, value]) => [key, escapeHtml(value)]));
 
   const statusColor = isDownPaymentPaid ? '#16a34a' : '#ea580c';
@@ -120,25 +334,42 @@ The CakeNMake Team`;
         </table>
       </td></tr></table>
 
-      <!-- Optional Digital Pickup Slip -->
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border: 2px dashed #f43f5e; border-radius: 12px; margin-bottom: 24px;">
-        <tr><td style="padding: 18px 20px;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-            <tr>
-              <td style="font-size: 14px; font-weight: 700; color: #e11d48;">🧾 Order Pickup Slip</td>
-              <td style="text-align: right; font-size: 11px; color: #6b7280; font-family: monospace;">Ref: #${values.orderRef}</td>
-            </tr>
-          </table>
-          <p style="font-size: 12px; color: #6b7280; margin: 8px 0 12px; line-height: 1.5;">
-            Showing this slip is <strong>completely optional</strong> when claiming your cake. You can simply show this email, mention your order reference, or state your name at the counter.
-          </p>
-          <div style="background-color: #fdf2f8; border-radius: 8px; padding: 12px 14px; font-size: 13px; line-height: 1.6;">
-            <div><strong>Cake:</strong> ${values.designName}</div>
-            <div><strong>Bakery:</strong> ${values.bakeryName}</div>
-            <div><strong>Pickup Date:</strong> ${values.deliveryDate}</div>
-            <div><strong>Down Payment Paid:</strong> ₱${values.downPayment}</div>
-            <div style="color: #9f1239; font-weight: 700;"><strong>Balance on Pickup:</strong> ₱${values.remainingBalance}</div>
+      <!-- Authentic Black & White Cash Register Receipt Card -->
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border: 2px dashed #000000; border-radius: 6px; margin-bottom: 24px; font-family: 'Courier New', Courier, monospace; color: #000000;">
+        <tr><td style="padding: 20px 22px;">
+          <div style="text-align: center; border-bottom: 2px dashed #000000; padding-bottom: 10px; margin-bottom: 12px;">
+            <div style="font-size: 14px; font-weight: bold; letter-spacing: 1px;">${values.bakeryName}</div>
+            <div style="font-size: 10px; margin-top: 2px;">MANDALUYONG CITY, METRO MANILA, PHILIPPINES</div>
+            <div style="font-size: 10px; margin-top: 2px;">CAKENMAKE 3D BAKERY PLATFORM</div>
+            <div style="font-size: 11px; font-weight: bold; margin-top: 6px;">*** OFFICIAL CASH REGISTER &amp; ORDER RECEIPT ***</div>
           </div>
+
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family: 'Courier New', Courier, monospace; font-size: 11px; line-height: 1.6; margin-bottom: 8px;">
+            <tr><td style="color: #000000; width: 45%;">RECEIPT NO:</td><td style="text-align: right; font-weight: bold; color: #000000;">INV-${values.orderRef}</td></tr>
+            <tr><td style="color: #000000;">ORDER REF:</td><td style="text-align: right; font-weight: bold; color: #000000;">#${values.orderRef}</td></tr>
+            <tr><td style="color: #000000;">DATE ISSUED:</td><td style="text-align: right; color: #000000;">${values.deliveryDate}</td></tr>
+            <tr><td style="color: #000000;">CUSTOMER:</td><td style="text-align: right; color: #000000;">${values.customerName}</td></tr>
+            <tr><td style="color: #000000;">CAKE DESIGN:</td><td style="text-align: right; font-weight: bold; color: #000000;">${values.designName}</td></tr>
+            <tr><td style="color: #000000;">ORDER STATUS:</td><td style="text-align: right; font-weight: bold; color: #000000;">${values.statusDisplay}</td></tr>
+          </table>
+
+          <div style="border-top: 1px dashed #000000; margin: 8px 0 10px;"></div>
+
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family: 'Courier New', Courier, monospace; font-size: 11px; line-height: 1.8;">
+            <tr><td style="color: #000000;">TOTAL ESTIMATED PRICE:</td><td style="text-align: right; font-weight: bold; color: #000000;">PHP ${values.totalPrice}</td></tr>
+            <tr><td style="color: #000000;">DOWN PAYMENT (50%):</td><td style="text-align: right; font-weight: bold; color: #000000;">PHP ${values.downPayment} ${values.downPaymentNote}</td></tr>
+            ${values.paymentReference ? `<tr><td style="color: #444444; font-size: 10px; padding-left: 10px;">Payment Ref:</td><td style="text-align: right; font-size: 10px; color: #444444;">${values.paymentReference}</td></tr>` : ''}
+            <tr><td style="color: #000000;">REMAINING BALANCE:</td><td style="text-align: right; font-weight: bold; color: #000000;">PHP ${values.remainingBalance}</td></tr>
+          </table>
+
+          <div style="border-top: 2px dashed #000000; margin: 12px 0 10px;"></div>
+
+          <div style="background-color: #000000; color: #ffffff; padding: 10px 12px; text-align: center; border-radius: 4px; font-size: 11px; font-weight: bold; letter-spacing: 0.5px;">
+            📎 DOWNLOADABLE BLACK &amp; WHITE PDF RECEIPT ATTACHED
+          </div>
+          <p style="font-size: 10px; color: #555555; margin: 8px 0 0; text-align: center; line-height: 1.4;">
+            File: <code>${values.receiptFilename}</code> &bull; Showing this receipt is completely optional when claiming your cake.
+          </p>
         </td></tr>
       </table>
 
@@ -179,11 +410,16 @@ function buildBalancePaidEmailContent({
   amountPaid,
   paymentReference,
   status = 'In Production',
+  receiptFilename,
 }) {
   const displayBakeryName = (!bakeryName || bakeryName === 'Mamshie Bakery')
     ? 'AH TINAPS BAKESHOP'
     : bakeryName;
   const subject = `Balance Payment Received: ${safeHeader(designName)} (In Production) - CakeNMake`;
+
+  const cleanOrderRef = String(orderRef || 'confirmed').slice(-8).toLowerCase();
+  const statusSlug = String(status || 'in-production').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'in-production';
+  const resolvedReceiptFilename = receiptFilename || `cakenmake-receipt-${cleanOrderRef}-${statusSlug}-customer.pdf`;
 
   const text = `Hello ${customerName},
 
@@ -203,14 +439,16 @@ Production Update:
 Your cake is now officially IN PRODUCTION! Our bakers at ${displayBakeryName} have commenced preparation for your order. We will keep you posted as your cake is baked, decorated, and prepared for pickup.
 
 ----------------------------------------------------
-🧾 ORDER PICKUP SLIP (Optional for collection)
+🧾 OFFICIAL BLACK & WHITE RECEIPT (Attached)
+Receipt No: INV-${orderRef}
 Order Reference: #${orderRef}
 Cake: "${designName}"
 Bakery Store: ${displayBakeryName}
 Scheduled Date: ${deliveryDate}
 Total Paid: ₱${totalPrice} (Fully Paid)
 Status: ${status}
-(Showing this slip is optional. You can simply show this email, mention your order reference, or state your name at the counter.)
+Attachment: ${resolvedReceiptFilename}
+(An authentic black & white PDF receipt is attached to this email. Showing this receipt or stating your order reference is completely optional when claiming your cake.)
 ----------------------------------------------------
 
 Thank you for choosing CakeNMake!
@@ -219,7 +457,7 @@ Warm regards,
 The CakeNMake Team & ${displayBakeryName}`;
 
   const values = Object.fromEntries(Object.entries({
-    subject, orderRef, customerName, designName, bakeryName: displayBakeryName, deliveryDate, totalPrice, amountPaid, paymentReference: paymentReference || 'N/A', status,
+    subject, orderRef, customerName, designName, bakeryName: displayBakeryName, deliveryDate, totalPrice, amountPaid, paymentReference: paymentReference || 'N/A', status, receiptFilename: resolvedReceiptFilename,
   }).map(([key, value]) => [key, escapeHtml(value)]));
 
   const html = `
@@ -247,25 +485,42 @@ The CakeNMake Team & ${displayBakeryName}`;
         </table>
       </td></tr></table>
 
-      <!-- Optional Digital Pickup Slip -->
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border: 2px dashed #059669; border-radius: 12px; margin-bottom: 24px;">
-        <tr><td style="padding: 18px 20px;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-            <tr>
-              <td style="font-size: 14px; font-weight: 700; color: #059669;">🧾 Order Pickup Slip</td>
-              <td style="text-align: right; font-size: 11px; color: #6b7280; font-family: monospace;">Ref: #${values.orderRef}</td>
-            </tr>
-          </table>
-          <p style="font-size: 12px; color: #6b7280; margin: 8px 0 12px; line-height: 1.5;">
-            Showing this slip is <strong>completely optional</strong> when claiming your cake. You can simply show this email, mention your order reference, or state your name at the counter.
-          </p>
-          <div style="background-color: #f0fdf4; border-radius: 8px; padding: 12px 14px; font-size: 13px; line-height: 1.6;">
-            <div><strong>Cake:</strong> ${values.designName}</div>
-            <div><strong>Bakery:</strong> ${values.bakeryName}</div>
-            <div><strong>Pickup Date:</strong> ${values.deliveryDate}</div>
-            <div><strong>Total Paid:</strong> ₱${values.totalPrice} (Fully Paid)</div>
-            <div style="color: #065f46; font-weight: 700;"><strong>Status:</strong> In Production</div>
+      <!-- Authentic Black & White Cash Register Receipt Card -->
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border: 2px dashed #000000; border-radius: 6px; margin-bottom: 24px; font-family: 'Courier New', Courier, monospace; color: #000000;">
+        <tr><td style="padding: 20px 22px;">
+          <div style="text-align: center; border-bottom: 2px dashed #000000; padding-bottom: 10px; margin-bottom: 12px;">
+            <div style="font-size: 14px; font-weight: bold; letter-spacing: 1px;">${values.bakeryName}</div>
+            <div style="font-size: 10px; margin-top: 2px;">MANDALUYONG CITY, METRO MANILA, PHILIPPINES</div>
+            <div style="font-size: 10px; margin-top: 2px;">CAKENMAKE 3D BAKERY PLATFORM</div>
+            <div style="font-size: 11px; font-weight: bold; margin-top: 6px;">*** OFFICIAL CASH REGISTER &amp; ORDER RECEIPT ***</div>
           </div>
+
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family: 'Courier New', Courier, monospace; font-size: 11px; line-height: 1.6; margin-bottom: 8px;">
+            <tr><td style="color: #000000; width: 45%;">RECEIPT NO:</td><td style="text-align: right; font-weight: bold; color: #000000;">INV-${values.orderRef}</td></tr>
+            <tr><td style="color: #000000;">ORDER REF:</td><td style="text-align: right; font-weight: bold; color: #000000;">#${values.orderRef}</td></tr>
+            <tr><td style="color: #000000;">DATE ISSUED:</td><td style="text-align: right; color: #000000;">${values.deliveryDate}</td></tr>
+            <tr><td style="color: #000000;">CUSTOMER:</td><td style="text-align: right; color: #000000;">${values.customerName}</td></tr>
+            <tr><td style="color: #000000;">CAKE DESIGN:</td><td style="text-align: right; font-weight: bold; color: #000000;">${values.designName}</td></tr>
+            <tr><td style="color: #000000;">ORDER STATUS:</td><td style="text-align: right; font-weight: bold; color: #000000;">${values.status}</td></tr>
+          </table>
+
+          <div style="border-top: 1px dashed #000000; margin: 8px 0 10px;"></div>
+
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family: 'Courier New', Courier, monospace; font-size: 11px; line-height: 1.8;">
+            <tr><td style="color: #000000;">TOTAL AMOUNT:</td><td style="text-align: right; font-weight: bold; color: #000000;">PHP ${values.totalPrice} (Fully Paid)</td></tr>
+            <tr><td style="color: #000000;">FINAL PAYMENT SETTLED:</td><td style="text-align: right; font-weight: bold; color: #000000;">PHP ${values.amountPaid}</td></tr>
+            <tr><td style="color: #444444; font-size: 10px; padding-left: 10px;">Payment Ref:</td><td style="text-align: right; font-size: 10px; color: #444444;">${values.paymentReference}</td></tr>
+            <tr><td style="color: #000000;">OUTSTANDING BALANCE:</td><td style="text-align: right; font-weight: bold; color: #000000;">PHP 0.00 (SETTLED)</td></tr>
+          </table>
+
+          <div style="border-top: 2px dashed #000000; margin: 12px 0 10px;"></div>
+
+          <div style="background-color: #000000; color: #ffffff; padding: 10px 12px; text-align: center; border-radius: 4px; font-size: 11px; font-weight: bold; letter-spacing: 0.5px;">
+            📎 DOWNLOADABLE BLACK &amp; WHITE PDF RECEIPT ATTACHED
+          </div>
+          <p style="font-size: 10px; color: #555555; margin: 8px 0 0; text-align: center; line-height: 1.4;">
+            File: <code>${values.receiptFilename}</code> &bull; Showing this receipt is completely optional when claiming your cake.
+          </p>
         </td></tr>
       </table>
 
@@ -292,12 +547,17 @@ function buildOrderCompletedEmailContent({
   deliveryDate,
   totalPrice,
   fulfillmentType = 'pickup',
+  receiptFilename,
 }) {
   const displayBakeryName = (!bakeryName || bakeryName === 'Mamshie Bakery')
     ? 'AH TINAPS BAKESHOP'
     : bakeryName;
   const subject = `Order Completed: ${safeHeader(designName)} - CakeNMake`;
   const fulfillmentLabel = fulfillmentType === 'delivery' ? 'Delivered' : 'Claimed / Picked Up';
+
+  const cleanOrderRef = String(orderRef || 'completed').slice(-8).toLowerCase();
+  const statusSlug = 'completed';
+  const resolvedReceiptFilename = receiptFilename || `cakenmake-receipt-${cleanOrderRef}-${statusSlug}-customer.pdf`;
 
   const text = `Hello ${customerName},
 
@@ -311,6 +571,19 @@ Order Summary:
 • Total Amount: ₱${totalPrice} (Fully Paid)
 • Status: Completed (${fulfillmentLabel})
 
+----------------------------------------------------
+🧾 OFFICIAL BLACK & WHITE RECEIPT (Attached)
+Receipt No: INV-${orderRef}
+Order Reference: #${orderRef}
+Cake: "${designName}"
+Bakery Store: ${displayBakeryName}
+Completion Date: ${deliveryDate}
+Total Paid: ₱${totalPrice} (Fully Paid)
+Status: Completed (${fulfillmentLabel})
+Attachment: ${resolvedReceiptFilename}
+(An authentic black & white PDF receipt is attached to this email for your personal tax and purchase records.)
+----------------------------------------------------
+
 Thank you so much for choosing ${displayBakeryName} and CakeNMake to be part of your celebration!
 
 Your official payment receipts and order history remain permanently saved in your CakeNMake account under My Orders.
@@ -321,7 +594,7 @@ Warm regards,
 The CakeNMake Team & ${displayBakeryName}`.trim();
 
   const values = Object.fromEntries(Object.entries({
-    subject, orderRef, customerName, designName, bakeryName: displayBakeryName, deliveryDate, totalPrice, fulfillmentLabel,
+    subject, orderRef, customerName, designName, bakeryName: displayBakeryName, deliveryDate, totalPrice, fulfillmentLabel, receiptFilename: resolvedReceiptFilename,
   }).map(([key, value]) => [key, escapeHtml(value)]));
 
   const html = `
@@ -346,6 +619,44 @@ The CakeNMake Team & ${displayBakeryName}`.trim();
           <tr><td style="color: #6b7280;">Status:</td><td style="color: #059669; font-weight: 700;">Completed (${values.fulfillmentLabel})</td></tr>
         </table>
       </td></tr></table>
+
+      <!-- Authentic Black & White Cash Register Receipt Card -->
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border: 2px dashed #000000; border-radius: 6px; margin-bottom: 24px; font-family: 'Courier New', Courier, monospace; color: #000000;">
+        <tr><td style="padding: 20px 22px;">
+          <div style="text-align: center; border-bottom: 2px dashed #000000; padding-bottom: 10px; margin-bottom: 12px;">
+            <div style="font-size: 14px; font-weight: bold; letter-spacing: 1px;">${values.bakeryName}</div>
+            <div style="font-size: 10px; margin-top: 2px;">MANDALUYONG CITY, METRO MANILA, PHILIPPINES</div>
+            <div style="font-size: 10px; margin-top: 2px;">CAKENMAKE 3D BAKERY PLATFORM</div>
+            <div style="font-size: 11px; font-weight: bold; margin-top: 6px;">*** OFFICIAL CASH REGISTER &amp; ORDER RECEIPT ***</div>
+          </div>
+
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family: 'Courier New', Courier, monospace; font-size: 11px; line-height: 1.6; margin-bottom: 8px;">
+            <tr><td style="color: #000000; width: 45%;">RECEIPT NO:</td><td style="text-align: right; font-weight: bold; color: #000000;">INV-${values.orderRef}</td></tr>
+            <tr><td style="color: #000000;">ORDER REF:</td><td style="text-align: right; font-weight: bold; color: #000000;">#${values.orderRef}</td></tr>
+            <tr><td style="color: #000000;">DATE ISSUED:</td><td style="text-align: right; color: #000000;">${values.deliveryDate}</td></tr>
+            <tr><td style="color: #000000;">CUSTOMER:</td><td style="text-align: right; color: #000000;">${values.customerName}</td></tr>
+            <tr><td style="color: #000000;">CAKE DESIGN:</td><td style="text-align: right; font-weight: bold; color: #000000;">${values.designName}</td></tr>
+            <tr><td style="color: #000000;">ORDER STATUS:</td><td style="text-align: right; font-weight: bold; color: #000000;">Completed (${values.fulfillmentLabel})</td></tr>
+          </table>
+
+          <div style="border-top: 1px dashed #000000; margin: 8px 0 10px;"></div>
+
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family: 'Courier New', Courier, monospace; font-size: 11px; line-height: 1.8;">
+            <tr><td style="color: #000000;">TOTAL AMOUNT PAID:</td><td style="text-align: right; font-weight: bold; color: #000000;">PHP ${values.totalPrice} (Fully Paid)</td></tr>
+            <tr><td style="color: #000000;">FULFILLMENT:</td><td style="text-align: right; font-weight: bold; color: #000000;">${values.fulfillmentLabel}</td></tr>
+            <tr><td style="color: #000000;">OUTSTANDING BALANCE:</td><td style="text-align: right; font-weight: bold; color: #000000;">PHP 0.00 (SETTLED)</td></tr>
+          </table>
+
+          <div style="border-top: 2px dashed #000000; margin: 12px 0 10px;"></div>
+
+          <div style="background-color: #000000; color: #ffffff; padding: 10px 12px; text-align: center; border-radius: 4px; font-size: 11px; font-weight: bold; letter-spacing: 0.5px;">
+            📎 DOWNLOADABLE BLACK &amp; WHITE PDF RECEIPT ATTACHED
+          </div>
+          <p style="font-size: 10px; color: #555555; margin: 8px 0 0; text-align: center; line-height: 1.4;">
+            File: <code>${values.receiptFilename}</code> &bull; Attached for your permanent order and payment records.
+          </p>
+        </td></tr>
+      </table>
 
       <div style="background-color: #f9fafb; border-radius: 12px; padding: 18px 20px; margin-bottom: 24px; border: 1px solid #f3f4f6;">
         <h3 style="font-size: 13px; color: #374151; margin: 0 0 8px;">Order history & receipts</h3>
@@ -406,6 +717,15 @@ function createReservationEmailService({
     const paymentReference = (rawDownRef && rawDownRef !== 'simulated_checkout')
       ? rawDownRef
       : (isPaid && resId ? `DEMO-DP-${downNum}-${resId.slice(-6).toUpperCase()}` : null);
+    const statusText = isPaid ? 'Confirmed' : (reservation.status === 'confirmed' ? 'Confirmed' : 'Pending Down Payment');
+
+    const receipt = generateBlackWhiteReceiptPdfBuffer(reservation, {
+      role: 'customer',
+      user,
+      platform: { name: resolvedBakeryName },
+      status: statusText,
+    });
+
     const message = buildEmailContent({
       orderRef,
       customerName: user.displayName || user.email.split('@')[0] || 'Valued Customer',
@@ -417,11 +737,26 @@ function createReservationEmailService({
       remainingBalance: formatPesos(Math.max(0, totalNum - downNum)),
       paymentReference,
       isDownPaymentPaid: isPaid,
-      status: isPaid ? 'Confirmed' : (reservation.status === 'confirmed' ? 'Confirmed' : 'Pending Down Payment'),
+      status: statusText,
+      receiptFilename: receipt.filename,
     });
+
     if (!mailDelivery.configured) return { sent: false, reason: 'NOT_CONFIGURED', error: 'Email delivery is not configured.' };
     try {
-      return { sent: true, result: await mailDelivery.send({ to: user.email, ...message }) };
+      return {
+        sent: true,
+        result: await mailDelivery.send({
+          to: user.email,
+          ...message,
+          attachments: [
+            {
+              filename: receipt.filename,
+              content: receipt.buffer,
+              contentType: 'application/pdf',
+            },
+          ],
+        }),
+      };
     } catch (error) {
       return { sent: false, error: error.message || 'Email provider rejected delivery.' };
     }
@@ -451,6 +786,15 @@ function createReservationEmailService({
     const balancePaidNum = Number(reservation.finalPayment?.amount || (totalNum - Number(reservation.downPayment?.amount || 0)));
     const resId = reservation._id ? String(reservation._id) : '';
     const orderRef = resId ? resId.slice(-8).toUpperCase() : 'CONFIRMED';
+    const statusText = 'In Production';
+
+    const receipt = generateBlackWhiteReceiptPdfBuffer(reservation, {
+      role: 'customer',
+      user,
+      platform: { name: resolvedBakeryName },
+      status: statusText,
+    });
+
     const message = buildBalancePaidEmailContent({
       orderRef,
       customerName: user.displayName || user.email.split('@')[0] || 'Valued Customer',
@@ -460,11 +804,26 @@ function createReservationEmailService({
       totalPrice: formatPesos(totalNum),
       amountPaid: formatPesos(balancePaidNum),
       paymentReference: reservation.finalPayment?.paymentReference || 'N/A',
-      status: 'In Production',
+      status: statusText,
+      receiptFilename: receipt.filename,
     });
+
     if (!mailDelivery.configured) return { sent: false, reason: 'NOT_CONFIGURED', error: 'Email delivery is not configured.' };
     try {
-      return { sent: true, result: await mailDelivery.send({ to: user.email, ...message }) };
+      return {
+        sent: true,
+        result: await mailDelivery.send({
+          to: user.email,
+          ...message,
+          attachments: [
+            {
+              filename: receipt.filename,
+              content: receipt.buffer,
+              contentType: 'application/pdf',
+            },
+          ],
+        }),
+      };
     } catch (error) {
       return { sent: false, error: error.message || 'Email provider rejected delivery.' };
     }
@@ -493,6 +852,15 @@ function createReservationEmailService({
     const totalNum = Number(reservation.totalPrice || 0);
     const resId = reservation._id ? String(reservation._id) : '';
     const orderRef = resId ? resId.slice(-8).toUpperCase() : 'COMPLETED';
+    const statusText = 'Completed';
+
+    const receipt = generateBlackWhiteReceiptPdfBuffer(reservation, {
+      role: 'customer',
+      user,
+      platform: { name: resolvedBakeryName },
+      status: statusText,
+    });
+
     const message = buildOrderCompletedEmailContent({
       orderRef,
       customerName: user.displayName || user.email.split('@')[0] || 'Valued Customer',
@@ -501,10 +869,25 @@ function createReservationEmailService({
       deliveryDate: formatDate(reservation.pickupDate),
       totalPrice: formatPesos(totalNum),
       fulfillmentType: reservation.fulfillment?.type || 'pickup',
+      receiptFilename: receipt.filename,
     });
+
     if (!mailDelivery.configured) return { sent: false, reason: 'NOT_CONFIGURED', error: 'Email delivery is not configured.' };
     try {
-      return { sent: true, result: await mailDelivery.send({ to: user.email, ...message }) };
+      return {
+        sent: true,
+        result: await mailDelivery.send({
+          to: user.email,
+          ...message,
+          attachments: [
+            {
+              filename: receipt.filename,
+              content: receipt.buffer,
+              contentType: 'application/pdf',
+            },
+          ],
+        }),
+      };
     } catch (error) {
       return { sent: false, error: error.message || 'Email provider rejected delivery.' };
     }
@@ -588,6 +971,7 @@ module.exports = {
   sendOrderCompletedEmail: (reservation) => defaultReservationEmailService.sendOrderCompletedEmail(reservation),
   processReservationConfirmationEmail: (reservation) => defaultReservationEmailService.processReservationConfirmationEmail(reservation),
   processPendingReservationConfirmations: (options) => defaultReservationEmailService.processPendingReservationConfirmations(options),
+  generateBlackWhiteReceiptPdfBuffer,
   buildEmailContent,
   buildBalancePaidEmailContent,
   buildOrderCompletedEmailContent,

@@ -904,11 +904,14 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
     };
   }, [account?._id, account?.id, captureThumbnail]);
 
-  const handlePaymentComplete = useCallback(async (selectedDate, fulfillmentDetails) => {
-    // Reset blueprint captures so this submission always photographs the current design
-    blueprintViewsRef.current = null;
-    blueprintTiersRef.current = null;
-    submittedBlueprintRef.current = null;
+  const handlePaymentComplete = useCallback(async (selectedDate, fulfillmentDetails, options = {}) => {
+    const isRetry = Boolean(options.isRetry);
+    // Reset blueprint captures so a fresh submission always photographs the current design
+    if (!isRetry) {
+      blueprintViewsRef.current = null;
+      blueprintTiersRef.current = null;
+      submittedBlueprintRef.current = null;
+    }
 
     // Blueprint captures: Start Page hero + Angle Page (Front / Back / Top / Side). Taken exactly once, right
     // when Send to Bakery succeeds and before any awaits, so the scene is
@@ -992,24 +995,28 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
         reader.readAsDataURL(snapshot.pdf);
       });
     }
-    const result = await blueprintApi.submit({
-      submissionId: snapshot.submissionId,
-      designName: snapshot.designName,
-      customerName: snapshot.customerName,
-      deliveryDate: snapshot.deliveryDate,
-      designSnapshot: snapshot.config,
-      quoteSnapshot: snapshot.quote,
-      pdfBase64: snapshot.pdfBase64,
-      paymentMode: 'simulated',
-      paymentCompleted: true,
-    });
-    if (result.status !== 'ready') throw new Error('Your order is still being processed. Please retry shortly.');
-    snapshot.platformId = result.platformId;
+    if (!snapshot.submitted) {
+      const result = await blueprintApi.submit({
+        submissionId: snapshot.submissionId,
+        designName: snapshot.designName,
+        customerName: snapshot.customerName,
+        deliveryDate: snapshot.deliveryDate,
+        designSnapshot: snapshot.config,
+        quoteSnapshot: snapshot.quote,
+        pdfBase64: snapshot.pdfBase64,
+        paymentMode: 'simulated',
+        paymentCompleted: true,
+      });
+      if (result.status !== 'ready') throw new Error('Your order is still being processed. Please retry shortly.');
+      snapshot.platformId = result.platformId;
+      snapshot.submitted = true;
+    }
 
     const convos = await chatApi.listConversations();
-    let convoId = convos.conversations?.find(
-      (conversation) => conversation.platform?.id === snapshot.platformId,
-    )?.id || null;
+    let openConvo = convos.conversations?.find(
+      (conversation) => conversation.platform?.id === snapshot.platformId && conversation.status === 'open',
+    );
+    let convoId = openConvo?.id || null;
     if (!convoId) {
       const created = await chatApi.createConversation(snapshot.platformId);
       convoId = created?.conversation?.id;
@@ -1068,7 +1075,7 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
       } else {
         targetDate.setDate(targetDate.getDate() + 3);
       }
-      await handlePaymentComplete(targetDate, orderContext?.fulfillment || null);
+      await handlePaymentComplete(targetDate, orderContext?.fulfillment || null, { isRetry: true });
       setResendNotification('Order successfully sent to bakery!');
       setTimeout(() => {
         const targetConvoId = activeOrderConvoIdRef.current || submittedBlueprintRef.current?.convoId;

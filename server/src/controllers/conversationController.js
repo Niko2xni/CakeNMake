@@ -84,6 +84,9 @@ async function createConversation(req, res) {
         if (error.code !== 11000) throw error;
         conversation = await Conversation.findOne({ customer: req.user._id, platform: platform._id });
       }
+    } else if (conversation.status === 'closed') {
+      conversation.status = 'open';
+      await conversation.save();
     }
     await conversation.populate('customer', 'displayName email photoURL');
     conversation.platform = platform;
@@ -144,9 +147,6 @@ async function postOrderAcknowledgement(req, res) {
     }
 
     const conversation = await findAccessibleConversation(req.user, req.params.id);
-    if (conversation.status !== 'open') {
-      throw httpError(409, 'CONVERSATION_CLOSED', 'This conversation is closed.');
-    }
     const blueprint = await Blueprint.findOne({
       submissionId,
       customer: req.user._id,
@@ -154,6 +154,10 @@ async function postOrderAcknowledgement(req, res) {
       status: 'ready',
     });
     if (!blueprint) throw httpError(404, 'ORDER_NOT_FOUND', 'The submitted order could not be found.');
+    if (conversation.status !== 'open') {
+      conversation.status = 'open';
+      if (conversation.save) await conversation.save();
+    }
 
     const clientMessageId = `order_received_${createHash('sha256').update(submissionId).digest('hex')}`;
     const acknowledgementFilter = {

@@ -279,17 +279,29 @@ export function adaptConfigToLegacy(newConfig) {
   // buttercreamTexture above) — older saved configs without a pattern
   // field resolve to the active format's default.
   const surfaceTreatmentMode = isIndividual ? null : (surfaceTreatment.mode || null);
+  const surfaceTreatmentSugarData = resolveContextSugarColorWithId('surface', null, true);
   const surfaceTreatmentColorHex = surfaceTreatmentMode === 'glaze'
-    ? (resolveContextSugarColor('surface', null, true) || resolveColor('vanilla'))
+    ? (surfaceTreatmentSugarData?.hex || resolveColor('vanilla'))
+    : null;
+  const surfaceTreatmentColorId = surfaceTreatmentMode === 'glaze'
+    ? (surfaceTreatmentSugarData?.id || 'vanilla')
     : null;
   const surfaceTreatmentPattern = getSurfaceTreatmentPattern(surfaceTreatment, structure);
   const layerSurfaceTreatmentModes = Array.from({ length: variationCount }, (_, index) => {
     const treatment = surfaceTreatment.layerTreatments?.[index] || surfaceTreatment;
     return treatment.mode || null;
   });
+  const layerSurfaceTreatmentSugarData = Array.from({ length: variationCount }, (_, index) => (
+    resolveContextSugarColorWithId('surface', isIndividual ? index : null, true)
+  ));
   const layerSurfaceTreatmentColors = Array.from({ length: variationCount }, (_, index) => (
     layerSurfaceTreatmentModes[index] === 'glaze'
-      ? (resolveContextSugarColor('surface', isIndividual ? index : null, true) || resolveColor('vanilla'))
+      ? (layerSurfaceTreatmentSugarData[index]?.hex || resolveColor('vanilla'))
+      : null
+  ));
+  const layerSurfaceTreatmentColorIds = Array.from({ length: variationCount }, (_, index) => (
+    layerSurfaceTreatmentModes[index] === 'glaze'
+      ? (layerSurfaceTreatmentSugarData[index]?.id || 'vanilla')
       : null
   ));
   const layerSurfaceTreatmentPatterns = Array.from({ length: variationCount }, (_, index) => (
@@ -527,9 +539,11 @@ export function adaptConfigToLegacy(newConfig) {
     // (buildGlazeGeometry).
     surfaceTreatmentMode,
     surfaceTreatmentColorHex,
+    surfaceTreatmentColorId,
     surfaceTreatmentPattern,
     layerSurfaceTreatmentModes,
     layerSurfaceTreatmentColors,
+    layerSurfaceTreatmentColorIds,
     layerSurfaceTreatmentPatterns,
 
     // Center

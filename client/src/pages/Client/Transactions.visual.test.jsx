@@ -182,6 +182,8 @@ describe('Transactions page presentation and interactions', () => {
     fireEvent.click(viewReceiptButtons[0]);
 
     expect(await screen.findByText('Price list breakdown')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /invoice/i })[0]).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /b&w receipt/i })).toBeInTheDocument();
     expect(screen.getByText('Tier 1 Round 8"')).toBeInTheDocument();
     expect(screen.getByText('Vanilla Buttercream')).toBeInTheDocument();
     expect(screen.getByText('Sugar Flowers')).toBeInTheDocument();

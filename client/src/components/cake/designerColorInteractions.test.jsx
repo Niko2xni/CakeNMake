@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeAll, afterAll } from 'vitest';
 import SugarColorSection from './sections/SugarColorSection';
 import ToolPanel from './ToolPanel';
 import { DEFAULT_CONFIG } from '@/lib/cakeConfig';
 import { adaptConfigToLegacy } from '@/lib/configAdapter';
 import { getFrostingMaterial } from './frostingMaterial';
+import { makeGlazeMaterial } from './frostingGeometry';
 import { getBeadedTrimMaterial, buildScatterPearlsRing } from './DecorationSets';
 import { applyCakeAiTool } from '@/lib/aiCakeTools';
 import EdgeSection from './sections/EdgeSection';
@@ -25,7 +26,24 @@ const NEW_COLORS = [
   { id: 'orange', label: 'Orange', hex: '#FF8C42' },
 ];
 
-describe('Designer Page - Color Interactions for the 6 new colors', () => {
+const GRADIENT_COLORS = [
+  { id: 'marble', label: 'Marble' },
+  { id: 'ombre', label: 'Ombré' },
+  { id: 'rainbowSwirl', label: 'Rainbow Swirl' },
+  { id: 'goldShimmer', label: 'Gold Shimmer' },
+  { id: 'watercolorPastel', label: 'Watercolor Pastel Mix' },
+  { id: 'redWhiteGradient', label: 'Red-White Gradient' },
+];
+
+describe('Designer Page - Color Interactions for Colors and Surface Treatment Gradients', () => {
+  beforeAll(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      createLinearGradient: () => ({ addColorStop: vi.fn() }),
+      fillRect: vi.fn(),
+      fillStyle: '',
+    });
+  });
+
   afterEach(cleanup);
 
   describe('1. SugarColorSection Pick Color UI and Navigation', () => {
@@ -71,13 +89,13 @@ describe('Designer Page - Color Interactions for the 6 new colors', () => {
       });
     });
 
-    it('works correctly in Glaze / Surface Treatment with excludePatternColors', () => {
+    it('works correctly in Glaze / Surface Treatment with full gradient colors available', () => {
       const onChange = vi.fn();
       render(
         <SugarColorSection
           sugarColor={{ mode: 'colorOverride', colorId: 'yellow' }}
           onChange={onChange}
-          excludePatternColors={true}
+          excludePatternColors={false}
         />
       );
 
@@ -98,10 +116,56 @@ describe('Designer Page - Color Interactions for the 6 new colors', () => {
         const regex = new RegExp(`^${label}`, 'i');
         expect(screen.getByRole('button', { name: regex })).toBeInTheDocument();
       });
+
+      // Advance to page 3
+      fireEvent.click(nextBtn);
+      expect(screen.getByRole('button', { name: /Sage/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Gold/i })).toBeInTheDocument();
+
+      // Advance to page 4 (the gradient colors page)
+      fireEvent.click(nextBtn);
+      expect(nextBtn).toBeDisabled();
+
+      GRADIENT_COLORS.forEach(({ label }) => {
+        const regex = new RegExp(`^${label}`, 'i');
+        expect(screen.getByRole('button', { name: regex })).toBeInTheDocument();
+      });
+
+      // Clicking gradient colors triggers onChange
+      GRADIENT_COLORS.forEach(({ label, id }) => {
+        const regex = new RegExp(`^${label}`, 'i');
+        fireEvent.click(screen.getByRole('button', { name: regex }));
+        expect(onChange).toHaveBeenCalledWith(
+          expect.objectContaining({
+            mode: 'colorOverride',
+            colorId: id,
+          })
+        );
+      });
+    });
+
+    it('supports excludePatternColors when explicitly requested by a caller', () => {
+      render(
+        <SugarColorSection
+          sugarColor={{ mode: 'colorOverride', colorId: 'yellow' }}
+          onChange={vi.fn()}
+          excludePatternColors={true}
+        />
+      );
+
+      // Advance as far as possible
+      const nextBtn = screen.getByRole('button', { name: /Next colors/i });
+      while (!nextBtn.disabled) {
+        fireEvent.click(nextBtn);
+      }
+
+      // With excludePatternColors, page 3 is the final page (18 colors total, no pattern colors)
+      expect(screen.queryByRole('button', { name: /Rainbow Swirl/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Red-White Gradient/i })).not.toBeInTheDocument();
     });
   });
 
-  describe('2. Config Adapter Resolution for All 6 Colors', () => {
+  describe('2. Config Adapter Resolution for Colors and Gradients', () => {
     NEW_COLORS.forEach(({ id, hex }) => {
       it(`resolves ${id} (${hex}) accurately across exterior, filling, surface, side, edge, and center`, () => {
         const config = structuredClone(DEFAULT_CONFIG);
@@ -124,20 +188,44 @@ describe('Designer Page - Color Interactions for the 6 new colors', () => {
         expect(legacy.fillingPipingColor.toUpperCase()).toBe(hex.toUpperCase());
         expect(legacy.layerFillingSugarColors[0].toUpperCase()).toBe(hex.toUpperCase());
         expect(legacy.surfaceTreatmentColorHex.toUpperCase()).toBe(hex.toUpperCase());
+        expect(legacy.surfaceTreatmentColorId).toBe(id);
         expect(legacy.edgeTop.pipingColor.toUpperCase()).toBe(hex.toUpperCase());
         expect(legacy.edgeBottom.pipingColor.toUpperCase()).toBe(hex.toUpperCase());
         expect(legacy.centerDecorationColor.toUpperCase()).toBe(hex.toUpperCase());
       });
     });
+
+    GRADIENT_COLORS.forEach(({ id }) => {
+      it(`resolves surface treatment gradient color ${id} with accurate id and hex in legacy config`, () => {
+        const config = structuredClone(DEFAULT_CONFIG);
+        config.surfaceTreatment = { mode: 'glaze' };
+        config.sugarColorOverrides = {
+          surface: { mode: 'colorOverride', colorId: id },
+        };
+
+        const legacy = adaptConfigToLegacy(config);
+        expect(legacy.surfaceTreatmentMode).toBe('glaze');
+        expect(legacy.surfaceTreatmentColorId).toBe(id);
+        expect(legacy.surfaceTreatmentColorHex).toBeDefined();
+        expect(legacy.layerSurfaceTreatmentColorIds[0]).toBe(id);
+      });
+    });
   });
 
-  describe('3. 3D Materials Generation (Frosting, Beaded Trim, Scatter Pearls)', () => {
+  describe('3. 3D Materials Generation (Frosting, Glaze, Beaded Trim, Scatter Pearls)', () => {
     NEW_COLORS.forEach(({ id, hex }) => {
       it(`builds valid frosting material for ${id}`, () => {
         const mat = getFrostingMaterial(hex, id);
         expect(mat).toBeDefined();
         expect(mat.isMeshStandardMaterial).toBe(true);
         expect(mat.userData.frostColor.toUpperCase()).toBe(hex.toUpperCase());
+      });
+
+      it(`builds valid glaze material for ${id}`, () => {
+        const mat = makeGlazeMaterial(hex, id);
+        expect(mat).toBeDefined();
+        expect(mat.isMeshPhysicalMaterial).toBe(true);
+        expect(mat.color.getHexString().toUpperCase()).toBe(hex.replace('#', '').toUpperCase());
       });
 
       it(`builds valid beaded trim material for ${id}`, () => {
@@ -151,6 +239,19 @@ describe('Designer Page - Color Interactions for the 6 new colors', () => {
         expect(mesh).toBeDefined();
         expect(mesh.isInstancedMesh).toBe(true);
         expect(mesh.count).toBeGreaterThan(0);
+      });
+    });
+
+    GRADIENT_COLORS.forEach(({ id }) => {
+      it(`builds valid glaze material for gradient color ${id}`, () => {
+        const mat = makeGlazeMaterial('#F6DEAB', id);
+        expect(mat).toBeDefined();
+        expect(mat.isMeshPhysicalMaterial).toBe(true);
+        if (id === 'goldShimmer') {
+          expect(mat.metalness).toBeGreaterThan(0.5);
+        } else {
+          expect(mat.userData.isGradient).toBe(true);
+        }
       });
     });
   });
@@ -244,7 +345,7 @@ describe('Designer Page - Color Interactions for the 6 new colors', () => {
     });
   });
 
-  describe('4. ToolPanel Context Updates', () => {
+  describe('5. ToolPanel Context Updates for Exterior and Surface Treatment', () => {
     it('updates exterior finish sugar color override when a new color is picked', () => {
       let currentConfig = structuredClone(DEFAULT_CONFIG);
       currentConfig.exteriorFinish.style = 'fullyFrosted';
@@ -292,9 +393,51 @@ describe('Designer Page - Color Interactions for the 6 new colors', () => {
         colorId: 'yellow',
       });
     });
+
+    it('updates surface treatment (Glaze) with gradient color in ToolPanel', () => {
+      let currentConfig = structuredClone(DEFAULT_CONFIG);
+      currentConfig.surfaceTreatment = { mode: 'glaze' };
+
+      function Harness() {
+        const [config, setConfig] = useState(currentConfig);
+        currentConfig = config;
+        return (
+          <ToolPanel
+            config={config}
+            onChange={setConfig}
+            expandedSections={{ surfaceTreatment: true }}
+          />
+        );
+      }
+
+      render(<Harness />);
+
+      // Switch to Pick Color
+      const pickColorButtons = screen.getAllByRole('button', { name: /^Pick Color/i });
+      if (pickColorButtons.length > 0) {
+        fireEvent.click(pickColorButtons[0]);
+      }
+
+      // Navigate to page 4 (gradients)
+      const nextButtons = screen.getAllByRole('button', { name: /Next colors/i });
+      const nextBtn = nextButtons[0];
+      while (!nextBtn.disabled) {
+        fireEvent.click(nextBtn);
+      }
+
+      // Click Red-White Gradient
+      const rwgBtn = screen.getByRole('button', { name: /^Red-White Gradient/i });
+      expect(rwgBtn).toBeInTheDocument();
+      fireEvent.click(rwgBtn);
+
+      expect(currentConfig.sugarColorOverrides.surface).toEqual({
+        mode: 'colorOverride',
+        colorId: 'redWhiteGradient',
+      });
+    });
   });
 
-  describe('5. AI Cake Tools Execution with New Colors', () => {
+  describe('6. AI Cake Tools Execution with New Colors and Gradients', () => {
     NEW_COLORS.forEach(({ id }) => {
       it(`supports setting sugar color to ${id} via set_sugar_color`, () => {
         const config = structuredClone(DEFAULT_CONFIG);
@@ -310,9 +453,25 @@ describe('Designer Page - Color Interactions for the 6 new colors', () => {
         expect(next.sugarColorOverrides.exterior.mode).toBe('colorOverride');
       });
     });
+
+    GRADIENT_COLORS.forEach(({ id }) => {
+      it(`supports setting surface treatment sugar color to gradient ${id} via set_sugar_color`, () => {
+        const config = structuredClone(DEFAULT_CONFIG);
+        const onChange = vi.fn();
+        applyCakeAiTool('set_sugar_color', {
+          context: 'surface',
+          colorId: id,
+        }, { config, onChange });
+
+        const next = onChange.mock.calls[0]?.[0];
+        expect(next).toBeDefined();
+        expect(next.sugarColorOverrides.surface.colorId).toBe(id);
+        expect(next.sugarColorOverrides.surface.mode).toBe('colorOverride');
+      });
+    });
   });
 
-  describe('6. SetPicker Swatches Rendering with New Colors', () => {
+  describe('7. SetPicker Swatches Rendering with New Colors', () => {
     it('renders color swatches for each of the 6 new colors and triggers onSelectColor', () => {
       const onSelectColor = vi.fn();
       render(

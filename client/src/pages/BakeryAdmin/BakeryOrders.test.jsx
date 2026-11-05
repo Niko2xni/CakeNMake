@@ -290,4 +290,13 @@ describe('Orders', () => {
     fireEvent.click(panel.getByRole('button', { name: /^Completed/i }));
     expect(await panel.findByText('Ana Cruz')).toBeVisible();
   });
+  it('displays the Download Official Invoice and B&W Receipt buttons when a reservation is selected', async () => {
+    setup();
+    const panel = within(screen.getByRole('tabpanel', { name: 'Reservations' }));
+    const customerCard = await panel.findByText('Ana Cruz');
+    fireEvent.click(customerCard);
+
+    expect(await screen.findByRole('button', { name: /invoice \(pdf\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /b&w receipt/i })).toBeInTheDocument();
+  });
 });

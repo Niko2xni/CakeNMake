@@ -430,9 +430,8 @@ export const SIZE_OPTIONS_CUSTOM = [
 //      `metallic` for how the picker itself still shows something distinct).
 //      All six are also tagged `isPattern: true` (Red-White Gradient
 //      included, despite being `implemented: true`) so SugarColorSection.jsx
-//      can hide just this group for a context that only wants flat colors
-//      — Surface Treatment's Glaze does this via `excludePatternColors`,
-//      leaving it with the 12 flat colors from groups 2-3 only.
+//      can optionally hide just this group for contexts that only want flat colors
+//      via `excludePatternColors`. Surface Treatment, Filling, and Finish support them.
 export const SUGAR_COLORS = [
   // Flavor-mirror — tagged isFlavorMirror so SugarColorSection.jsx can
   // exclude them from Pick Color's own palette (picking "Pick Color →

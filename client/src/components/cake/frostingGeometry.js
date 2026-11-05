@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { parseGradientStops } from './materialUtils';
+import { buildGradientTexture } from './cakeTextures';
+import { SUGAR_COLORS } from '../../lib/cakeConfig';
 
 /**
  * Builds a continuous frosting shell with soft, beveled edges at the top and
@@ -585,14 +588,35 @@ export function buildGlazePoolGeometry(outerRadius, thickness = 0.05, rand = Mat
   return geo;
 }
 
-export function makeGlazeMaterial(colorHex) {
-  return new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color(colorHex),
-    roughness: 0.12,
+export function makeGlazeMaterial(colorHex, colorId = null) {
+  const sugarColor = colorId ? SUGAR_COLORS.find((c) => c.id === colorId) : null;
+  const isGradient = Boolean(sugarColor?.swatchCss && sugarColor.swatchCss.includes('gradient'));
+  const isMetallic = Boolean(sugarColor?.metallic);
+
+  let gradientTexture = null;
+  if (isGradient) {
+    const colorStops = parseGradientStops(sugarColor.swatchCss);
+    if (colorStops.length > 0 && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+      gradientTexture = buildGradientTexture(colorStops, 512, 512);
+      gradientTexture.wrapS = THREE.ClampToEdgeWrapping;
+      gradientTexture.wrapT = THREE.ClampToEdgeWrapping;
+      gradientTexture.needsUpdate = true;
+    }
+  }
+
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: gradientTexture ? new THREE.Color(0xffffff) : new THREE.Color(colorHex),
+    ...(gradientTexture ? { map: gradientTexture } : {}),
+    roughness: isMetallic ? 0.25 : 0.12,
+    metalness: isMetallic ? 0.8 : 0,
     clearcoat: 1.0,
     clearcoatRoughness: 0.04,
     side: THREE.DoubleSide,
   });
+  if (isGradient) {
+    mat.userData.isGradient = true;
+  }
+  return mat;
 }
 
 /**

@@ -5,7 +5,8 @@ const Blueprint = require('../src/models/Blueprint');
 const Conversation = require('../src/models/Conversation');
 const Message = require('../src/models/Message');
 const User = require('../src/models/User');
-const { postOrderAcknowledgement } = require('../src/controllers/conversationController');
+const { postOrderAcknowledgement, createConversation } = require('../src/controllers/conversationController');
+const Platform = require('../src/models/Platform');
 
 afterEach(() => mock.restoreAll());
 
@@ -116,4 +117,50 @@ test('rejects an acknowledgement without a ready order', async () => {
   assert.equal(res.code, 404);
   assert.equal(res.body.code, 'ORDER_NOT_FOUND');
   assert.equal(conversationLookup.mock.callCount(), 1);
+});
+
+test('reopens a closed conversation when posting acknowledgement for a ready order', async () => {
+  mock.method(Blueprint, 'findOne', async () => ({ platform: platformId }));
+  let saved = false;
+  const closedConversation = {
+    _id: conversationId,
+    customer: customerId,
+    platform: platformId,
+    status: 'closed',
+    save: async () => { saved = true; },
+  };
+  mock.method(Conversation, 'findOne', async () => closedConversation);
+  mock.method(Message, 'findOne', async () => null);
+  mock.method(User, 'findOne', async () => ({ _id: '444444444444444444444444', role: 'bakery_admin' }));
+  mock.method(Message, 'create', async (data) => ({ ...data, _id: '555555555555555555555555', createdAt: new Date() }));
+  mock.method(Conversation, 'updateOne', async () => ({}));
+
+  const res = response();
+  await postOrderAcknowledgement(request(), res);
+
+  assert.equal(res.code, 201);
+  assert.equal(closedConversation.status, 'open');
+  assert.equal(saved, true);
+});
+
+test('createConversation reopens a closed conversation for returning customer', async () => {
+  mock.method(Platform, 'findOne', async () => ({ _id: platformId, slug: 'mamshie-bakery' }));
+  let saved = false;
+  const closedConversation = {
+    _id: conversationId,
+    customer: customerId,
+    platform: platformId,
+    status: 'closed',
+    save: async () => { saved = true; },
+    populate: async () => {},
+  };
+  mock.method(Conversation, 'findOne', async () => closedConversation);
+
+  const res = response();
+  await createConversation({ user: { _id: customerId, role: 'customer' }, body: { platformId } }, res);
+
+  assert.equal(res.code, 201);
+  assert.equal(closedConversation.status, 'open');
+  assert.equal(saved, true);
+  assert.equal(res.body.conversation.status, 'open');
 });

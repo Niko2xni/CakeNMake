@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Search, ChevronRight, X, Calendar, Banknote, FileText, MessageCircle, User, Store, Truck, Clock, ShieldCheck, MapPin, Phone, Info, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Search, ChevronRight, X, Calendar, Banknote, FileText, MessageCircle, User, Store, Truck, Clock, ShieldCheck, MapPin, Phone, Info, AlertTriangle, CheckCircle2, Download } from 'lucide-react';
 import CustomScrollbar from '@/components/shared/CustomScrollbar';
 import { AdminRowsSkeleton } from '@/components/shared/PageLoadingSkeleton';
 import { safeExternalUrl } from '@/lib/safe-url';
+import { downloadInvoiceReceiptPdf, downloadBlackWhiteReceiptPdf } from '@/lib/invoiceReceiptPdf';
 import { useNavigate } from 'react-router-dom';
 import { chatApi } from '@/services/chat-api';
 import { bakeryApi } from '@/services/api';
@@ -336,6 +337,27 @@ export default function BakeryReservations({ reservations, loading, selected, se
                     <span className="truncate">Blueprint not ready yet</span>
                   </div>
                 )}
+
+                <div className="col-span-2 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => downloadInvoiceReceiptPdf(selected, { role: 'bakery' })}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-pink-200 bg-pink-50/60 hover:bg-pink-100 text-pink-800 px-2.5 py-2 text-xs font-semibold transition-colors shadow-2xs cursor-pointer"
+                    title="Download Official Invoice (PDF)"
+                  >
+                    <Download className="w-3.5 h-3.5 text-pink-600 shrink-0" />
+                    <span className="truncate">Invoice (PDF)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadBlackWhiteReceiptPdf(selected, { role: 'bakery' })}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-gray-300 bg-gray-50 hover:bg-gray-100 text-gray-800 px-2.5 py-2 text-xs font-semibold transition-colors shadow-2xs cursor-pointer"
+                    title="Download Official Black & White POS Register Receipt (PDF)"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-gray-700 shrink-0" />
+                    <span className="truncate">B&W Receipt</span>
+                  </button>
+                </div>
               </div>
               {blueprintError && <p role="alert" className="text-xs text-red-700">{blueprintError}</p>}
               {chatError && <p role="alert" className="text-xs text-red-700">{chatError}</p>}
