@@ -84,6 +84,8 @@ function getConstrainedPlacementBannerLayout({
 
 export default function DesignerWorkSpace({ isGuestPage = false }) {
   const { account } = useAuth();
+  const isBakeryRole = ['bakery_staff', 'bakery_admin', 'platform_admin'].includes(account?.role);
+  const canPersistAccount = Boolean(account) && !isGuestPage && !isBakeryRole;
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [isDesignLoading, setIsDesignLoading] = useState(() => Boolean(searchParams.get('designId') || searchParams.get('templateId')));
@@ -239,7 +241,7 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
   const chatLocation = useLocation();
   const aiChatSession = useDesignAiChat({
     designId: searchParams.get('designId') || designId,
-    accountId: account?.id || account?._id,
+    accountId: canPersistAccount ? (account?.id || account?._id) : undefined,
     guestId: `${chatLocation.key}:${searchParams.get('designId') || 'new'}`,
   });
   const [saveStatus, setSaveStatus] = useState('saved'); // 'saved' | 'saving' | 'error'
@@ -374,14 +376,14 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
   const markTutorialCompleted = useCallback(() => {
     try {
       localStorage.setItem(TUTORIAL_DONE_KEY, 'true');
-      if (account?._id) {
+      if (canPersistAccount && account?._id) {
         localStorage.setItem(`${TUTORIAL_DONE_KEY}_${account._id}`, 'true');
       }
     } catch (e) { }
-    if (account?._id) {
+    if (canPersistAccount && account?._id) {
       accountApi.updateMe({ hasSeenTutorial: true }).catch(() => { });
     }
-  }, [account]);
+  }, [account, canPersistAccount]);
 
   const finishTutorial = useCallback(() => {
     setTutorialOpen(false);
@@ -398,7 +400,7 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
     const forced = searchParams.get('tutorial') === 'true';
 
     // 1. Guests NEVER auto-start the tutorial
-    if (!forced && (isGuestPage || !account)) return undefined;
+    if (!forced && (isGuestPage || !canPersistAccount)) return undefined;
 
     // 2. Check if this account has already seen/completed the tutorial
     const userKey = account?._id ? `${TUTORIAL_DONE_KEY}_${account._id}` : TUTORIAL_DONE_KEY;
@@ -423,7 +425,7 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
       tutorialStartRef.current?.();
     }, forced ? 0 : 900);
     return () => clearTimeout(timer);
-  }, [searchParams, tutorialOpen, isGuestPage, account, isFirstDesignCreated, location.state, markTutorialCompleted]);
+  }, [searchParams, tutorialOpen, isGuestPage, account, canPersistAccount, isFirstDesignCreated, location.state, markTutorialCompleted]);
 
   // Completion by state or workspace event
   useEffect(() => {
@@ -592,7 +594,7 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
           setTemplateId(tpl._id || templateIdParam);
           setTemplateOriginalConfig(adapted);
 
-          if (account) {
+          if (canPersistAccount) {
             try {
               const userDesigns = await designApi.getDesigns();
               const activeUserDesigns = (Array.isArray(userDesigns) ? userDesigns : []).filter((d) => !d?.isTrashed);
@@ -639,14 +641,14 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
       setDesignId(null);
 
       let draft = null;
-      if (account) {
+      if (canPersistAccount) {
         try {
           const raw = localStorage.getItem('cakenmake_draft_design');
           if (raw) draft = JSON.parse(raw);
         } catch (e) { }
       }
 
-      if (account && draft?.config) {
+      if (canPersistAccount && draft?.config) {
         setConfig(draft.config);
         setTitle(draft.name || 'Unnamed 1');
       } else {
@@ -664,7 +666,7 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
       let isMounted = true;
       const initNewDesign = async () => {
         let defaultTitle = draft?.name || 'Unnamed 1';
-        if (account) {
+        if (canPersistAccount) {
           try {
             const userDesigns = await designApi.getDesigns();
             const activeUserDesigns = (Array.isArray(userDesigns) ? userDesigns : []).filter((d) => !d?.isTrashed);
@@ -737,7 +739,7 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
         isMounted = false;
       };
     }
-  }, [searchParams, loadDesign, account, navigate]);
+  }, [searchParams, loadDesign, canPersistAccount, navigate]);
 
   const cachedThumbnailRef = useRef(null);
   const captureThumbnail = useCallback(() => {
@@ -760,7 +762,7 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
   }, [config, captureThumbnail]);
 
   const saveDesign = useCallback(async ({ skipThumbnail = false, sentToBakery = false, paymentCompleted, orderContext: customOrderContext } = {}) => {
-    if (tutorialOpen || !account) return null;
+    if (tutorialOpen || !canPersistAccount) return null;
 
     try {
       setSaveStatus('saving');
@@ -814,11 +816,11 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
       setSaveStatus('error');
       return null;
     }
-  }, [account, config, title, designId, navigate, quote, tutorialOpen]);
+  }, [canPersistAccount, config, title, designId, navigate, quote, tutorialOpen]);
 
-  // Auto-save effect with 600ms debounce (only for logged-in accounts)
+  // Auto-save effect with 600ms debounce (only for logged-in customer accounts)
   useEffect(() => {
-    if (!account || orderComplete || !hasUnsavedChanges || tutorialOpen) return;
+    if (!canPersistAccount || orderComplete || !hasUnsavedChanges || tutorialOpen) return;
 
     const saveTimer = setTimeout(async () => {
       const snapshot = captureThumbnail();
@@ -827,11 +829,11 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
     }, 600); // Fast auto-save after 600ms of inactivity
 
     return () => clearTimeout(saveTimer);
-  }, [account, hasUnsavedChanges, saveDesign, saveThumbnail, captureThumbnail, orderComplete, tutorialOpen]);
+  }, [canPersistAccount, hasUnsavedChanges, saveDesign, saveThumbnail, captureThumbnail, orderComplete, tutorialOpen]);
 
-  // Mark as having unsaved changes when config or title changes (only for logged-in accounts)
+  // Mark as having unsaved changes when config or title changes (only for logged-in customer accounts)
   useEffect(() => {
-    if (!account || orderComplete || tutorialOpen) return;
+    if (!canPersistAccount || orderComplete || tutorialOpen) return;
     if (isInitialMountRef.current) {
       isInitialMountRef.current = false;
       return;
@@ -842,7 +844,7 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
     }
     setHasUnsavedChanges(true);
     setSaveStatus('unsaved');
-  }, [account, config, title, orderComplete, tutorialOpen]);
+  }, [canPersistAccount, config, title, orderComplete, tutorialOpen]);
 
   const handleCategoryChange = useCallback((category) => {
     setActiveCategory(category);
@@ -865,11 +867,11 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
   // Layout cleanup captures before the scene is disposed. No delayed capture on exit.
   useLayoutEffect(() => {
     const handleExitFlush = () => {
-      if (!account || tutorialOpen) return;
+      if (!canPersistAccount || tutorialOpen) return;
       const snapshot = captureThumbnail();
       const existingId = latestDesignIdRef.current;
       if (existingId && snapshot) void designApi.uploadImage(existingId, snapshot);
-      if (latestHasUnsavedChangesRef.current && account) {
+      if (latestHasUnsavedChangesRef.current && canPersistAccount) {
         const targetId = latestDesignIdRef.current;
         const designData = {
           name: latestTitleRef.current,
@@ -902,7 +904,7 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
       window.removeEventListener('pagehide', handleExitFlush);
       handleExitFlush();
     };
-  }, [account?._id, account?.id, captureThumbnail]);
+  }, [canPersistAccount, account?._id, account?.id, captureThumbnail]);
 
   const handlePaymentComplete = useCallback(async (selectedDate, fulfillmentDetails, options = {}) => {
     const isRetry = Boolean(options.isRetry);
@@ -1107,7 +1109,7 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
   }, [navigate]);
 
   const handleSaveDesign = async () => {
-    if (tutorialOpen) return;
+    if (tutorialOpen || isBakeryRole) return;
     if (!account) {
       try {
         localStorage.setItem('cakenmake_draft_design', JSON.stringify({
@@ -1128,7 +1130,7 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
   };
 
   const handleSendToBakery = () => {
-    if (tutorialOpen) return;
+    if (tutorialOpen || isBakeryRole) return;
     if (!account) {
       try {
         localStorage.setItem('cakenmake_draft_design', JSON.stringify({
@@ -1493,7 +1495,7 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
       <header className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-3 sm:px-4 md:px-6 py-2.5 sm:py-3 border-b border-border/40 bg-card/80 backdrop-blur-sm z-20 min-w-0">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 sm:flex-initial">
           <Link
-            to={account ? (account.role?.startsWith('bakery') ? '/bakery' : '/client') : '/'}
+            to={isBakeryRole ? '/bakery' : account ? '/client' : '/'}
             data-tutorial-home="true"
             className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-primary flex items-center justify-center shadow-md shadow-primary/20 hover:bg-primary/90 transition-colors cursor-pointer shrink-0 ${tutorialOpen ? 'opacity-40 cursor-not-allowed pointer-events-none' : ''
               }`}
@@ -1515,8 +1517,8 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
             className="font-display text-base sm:text-xl font-bold leading-tight tracking-tight border-none shadow-none bg-transparent p-0 h-auto w-[120px] sm:w-[180px] max-w-[180px] focus-visible:ring-0 focus-visible:ring-offset-0 hover:bg-muted/50 rounded-md px-1 -ml-1 truncate disabled:opacity-100 disabled:cursor-not-allowed disabled:hover:bg-transparent"
           />
 
-          {/* Save status indicator - only for logged in users and when order not complete */}
-          {account && !orderComplete && (
+          {/* Save status indicator - only for logged in customer accounts and when order not complete */}
+          {canPersistAccount && !orderComplete && (
             <div className="hidden sm:flex items-center gap-1.5 text-xs shrink min-w-0 truncate">
               {saveStatus === 'saving' && (
                 <>
@@ -1581,8 +1583,8 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
             </Button>
           )}
 
-          {/* Save Design button - only when not sent to bakery */}
-          {!orderComplete && (
+          {/* Save Design button - only for customers / guests when not sent to bakery */}
+          {!orderComplete && !isBakeryRole && (
             <Button
               onClick={handleSaveDesign}
               disabled={saveStatus === 'saving' || aiChatSession?.thinking || tutorialOpen}
@@ -1607,8 +1609,8 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
             </Button>
           )}
 
-          {/* Send Bakery / Resend Order - only when no order completed yet */}
-          {!orderComplete && (
+          {/* Send Bakery / Resend Order - only for customers / guests when no order completed yet */}
+          {!orderComplete && !isBakeryRole && (
             isPaymentCompleted && !isSentToBakery ? (
               <Button
                 onClick={handleResendToBakery}
