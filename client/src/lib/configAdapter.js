@@ -279,17 +279,29 @@ export function adaptConfigToLegacy(newConfig) {
   // buttercreamTexture above) — older saved configs without a pattern
   // field resolve to the active format's default.
   const surfaceTreatmentMode = isIndividual ? null : (surfaceTreatment.mode || null);
+  const surfaceTreatmentSugarData = resolveContextSugarColorWithId('surface', null, true);
   const surfaceTreatmentColorHex = surfaceTreatmentMode === 'glaze'
-    ? (resolveContextSugarColor('surface', null, true) || resolveColor('vanilla'))
+    ? (surfaceTreatmentSugarData?.hex || resolveColor('vanilla'))
+    : null;
+  const surfaceTreatmentColorId = surfaceTreatmentMode === 'glaze'
+    ? (surfaceTreatmentSugarData?.id || 'vanilla')
     : null;
   const surfaceTreatmentPattern = getSurfaceTreatmentPattern(surfaceTreatment, structure);
   const layerSurfaceTreatmentModes = Array.from({ length: variationCount }, (_, index) => {
     const treatment = surfaceTreatment.layerTreatments?.[index] || surfaceTreatment;
     return treatment.mode || null;
   });
+  const layerSurfaceTreatmentSugarData = Array.from({ length: variationCount }, (_, index) => (
+    resolveContextSugarColorWithId('surface', isIndividual ? index : null, true)
+  ));
   const layerSurfaceTreatmentColors = Array.from({ length: variationCount }, (_, index) => (
     layerSurfaceTreatmentModes[index] === 'glaze'
-      ? (resolveContextSugarColor('surface', isIndividual ? index : null, true) || resolveColor('vanilla'))
+      ? (layerSurfaceTreatmentSugarData[index]?.hex || resolveColor('vanilla'))
+      : null
+  ));
+  const layerSurfaceTreatmentColorIds = Array.from({ length: variationCount }, (_, index) => (
+    layerSurfaceTreatmentModes[index] === 'glaze'
+      ? (layerSurfaceTreatmentSugarData[index]?.id || 'vanilla')
       : null
   ));
   const layerSurfaceTreatmentPatterns = Array.from({ length: variationCount }, (_, index) => (
@@ -300,6 +312,15 @@ export function adaptConfigToLegacy(newConfig) {
   const centerSugarColorHex = centerSugarColorData?.hex || null;
   const centerSugarColorId = centerSugarColorData?.id || null;
   const centerDecorationColor = centerSugarColorHex || resolveColor(center.decorations?.colorId);
+  const rawTop = center.text?.top ?? '';
+  const rawMiddle = center.text?.middle ?? '';
+  const rawBottom = center.text?.bottom ?? '';
+  const centerTextTop = rawTop;
+  const centerTextMiddle = rawMiddle;
+  const centerTextBottom = rawBottom;
+  const centerTextSpacing = typeof center.text?.spacing === 'number' ? center.text.spacing : 0.28;
+  const centerText = [rawTop, rawMiddle, rawBottom].filter(Boolean).join('\n');
+  const centerTextFont = center.text?.font || 'script';
   const individualTextColor = center.text?.colorMode === 'individual' && center.text?.colorId;
   const centerTextColor = individualTextColor ? resolveColor(individualTextColor) : centerSugarColorHex || resolveColor(center.text?.colorId);
   const centerTextColorId = individualTextColor || centerSugarColorId || center.text?.colorId || null;
@@ -518,14 +539,22 @@ export function adaptConfigToLegacy(newConfig) {
     // (buildGlazeGeometry).
     surfaceTreatmentMode,
     surfaceTreatmentColorHex,
+    surfaceTreatmentColorId,
     surfaceTreatmentPattern,
     layerSurfaceTreatmentModes,
     layerSurfaceTreatmentColors,
+    layerSurfaceTreatmentColorIds,
     layerSurfaceTreatmentPatterns,
 
     // Center
     centerDecorationColor,
     centerDecorationColorId: centerSugarColorId || center.decorations?.colorId || null,
+    centerText,
+    centerTextTop,
+    centerTextMiddle,
+    centerTextBottom,
+    centerTextSpacing,
+    centerTextFont,
     centerTextColor,
     centerTextColorId,
     centerTextColorMode,

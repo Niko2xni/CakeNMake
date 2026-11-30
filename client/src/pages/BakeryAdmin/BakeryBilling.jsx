@@ -44,10 +44,10 @@ export default function BakeryBilling() {
   }
 
   return (
-    <div className="h-full rounded-2xl border border-pink-100 shadow-xl bg-white flex flex-col overflow-hidden">
-      <header className="flex-shrink-0 border-b border-pink-100 px-6 py-4 flex items-center justify-between">
+    <div className="w-full bg-white flex flex-col pb-36 sm:pb-44">
+      <header className="border-b border-gray-100 px-8 py-6 flex items-center justify-between">
         <div>
-          <h1 className="text-lg font-bold text-gray-900">AI Billing & Usage</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900">AI Billing & Usage</h1>
           <p className="text-sm text-gray-500">Manage your subscription, AI blueprint generation credits, and token usage</p>
         </div>
         <button
@@ -68,7 +68,7 @@ export default function BakeryBilling() {
         </div>
       )}
 
-      <CustomScrollbar className="flex-1" contentClassName="p-6 space-y-6">
+      <div className="py-4 space-y-8 w-full">
         {loading ? (
           <div role="status" aria-label="Loading billing configuration" className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -192,7 +192,7 @@ export default function BakeryBilling() {
             </div>
           </>
         )}
-      </CustomScrollbar>
+      </div>
     </div>
   );
 }

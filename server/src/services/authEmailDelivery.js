@@ -18,19 +18,42 @@ function createAuthEmailDelivery({ env = process.env, fetchImpl = globalThis.fet
 
   return {
     configured,
-    async send({ to, subject, text, html }) {
+    async send({ to, subject, text, html, attachments }) {
       if (!configured) throw new Error('Authentication email delivery is not configured.');
-      if (transport) return transport.sendMail({ from, to, subject, text, html });
+      if (transport) {
+        return transport.sendMail({
+          from,
+          to,
+          subject,
+          text,
+          html,
+          ...(Array.isArray(attachments) && attachments.length > 0 ? { attachments } : {}),
+        });
+      }
+      const brevoAttachments = Array.isArray(attachments) && attachments.length > 0
+        ? attachments.map((att) => ({
+            name: att.filename || att.name || 'receipt.pdf',
+            content: Buffer.isBuffer(att.content)
+              ? att.content.toString('base64')
+              : (typeof att.content === 'string'
+                  ? Buffer.from(att.content).toString('base64')
+                  : ''),
+          }))
+        : undefined;
+
+      const payload = {
+        sender: { name: senderName, email: from },
+        to: [{ email: to }],
+        subject,
+        htmlContent: html,
+        ...(brevoAttachments ? { attachment: brevoAttachments } : {}),
+      };
+
       const response = await fetchImpl('https://api.brevo.com/v3/smtp/email', {
         method: 'POST',
         headers: { accept: 'application/json', 'content-type': 'application/json', 'api-key': apiKey },
         signal: AbortSignal.timeout(15000),
-        body: JSON.stringify({
-          sender: { name: senderName, email: from },
-          to: [{ email: to }],
-          subject,
-          htmlContent: html,
-        }),
+        body: JSON.stringify(payload),
       });
       // Never expose provider response bodies, which can contain recipient details.
       if (!response.ok) throw new Error(`Brevo email delivery failed (HTTP ${response.status}).`);

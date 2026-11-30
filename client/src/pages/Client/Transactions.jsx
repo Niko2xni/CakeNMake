@@ -22,8 +22,10 @@ import {
   Smartphone,
   Lock,
   LoaderCircle,
+  Download,
 } from 'lucide-react';
 import ClientNavbar from '@/components/client/ClientNavbar';
+import { downloadInvoiceReceiptPdf, downloadBlackWhiteReceiptPdf } from '@/lib/invoiceReceiptPdf';
 import { accountApi } from '@/services/api';
 import {
   Dialog,
@@ -750,6 +752,17 @@ export default function Transactions() {
                           View Receipt
                         </button>
 
+                        <button
+                          type="button"
+                          onClick={() => downloadInvoiceReceiptPdf(tx, { role: 'customer' })}
+                          className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-pink-50 text-gray-700 hover:text-pink-600 text-xs font-semibold border border-pink-200 transition-colors"
+                          title="Download Invoice Receipt (PDF)"
+                          aria-label="Download Invoice Receipt (PDF)"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span className="hidden xl:inline">Download</span>
+                        </button>
+
                         <Link
                           to="/chats"
                           className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-pink-50 text-gray-700 hover:text-pink-600 text-xs font-semibold border border-pink-200 transition-colors"
@@ -900,21 +913,43 @@ export default function Transactions() {
                 </div>
 
                 {/* Actions */}
-                <div className="flex items-center justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedTx(null)}
-                    className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition-colors"
-                  >
-                    Close
-                  </button>
-                  <Link
-                    to="/chats"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pink-500 hover:bg-pink-600 text-white text-xs font-bold shadow-xs transition-colors"
-                  >
-                    <MessageSquare className="w-3.5 h-3.5" />
-                    Message Baker
-                  </Link>
+                <div className="flex items-center justify-between gap-2 pt-1 flex-wrap sm:flex-nowrap">
+                  <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => downloadInvoiceReceiptPdf(selectedTx, { role: 'customer' })}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 text-xs font-bold border border-pink-200 transition-colors cursor-pointer"
+                      title="Download Full-Color Invoice PDF"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Invoice (PDF)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => downloadBlackWhiteReceiptPdf(selectedTx, { role: 'customer' })}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-800 text-xs font-bold border border-gray-300 transition-colors cursor-pointer"
+                      title="Download Authentic Black & White POS Register Receipt (PDF)"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-gray-700" />
+                      B&W Receipt
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTx(null)}
+                      className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      Close
+                    </button>
+                    <Link
+                      to="/chats"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pink-500 hover:bg-pink-600 text-white text-xs font-bold shadow-xs transition-colors"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      Message Baker
+                    </Link>
+                  </div>
                 </div>
               </div>
             );

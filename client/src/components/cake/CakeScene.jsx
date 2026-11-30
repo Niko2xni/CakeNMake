@@ -56,9 +56,12 @@ import {
   pruneItemsCollidingWithEdgeFerrero,
   getCenterItemLimit,
   getCenterItemCount,
+  computeActiveTextBounds,
+  isFootprintCollidingWithText,
+  pruneItemsCollidingWithText,
 } from '../../lib/cakeConfig';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
-import { getPacificoFont, areFontsReady, onFontsReady } from './cakeFonts';
+import { getPacificoFont, getHandwrittenFont, areFontsReady, onFontsReady } from './cakeFonts';
 import { makePRNG, hashStr, getBoxyRadius } from './cakeMath';
 import {
   FROSTING_COLORS,
@@ -2515,6 +2518,7 @@ const CakeScene = React.forwardRef(function CakeScene({
       layerSurfaceFrostingColors = [],
       layerSurfaceFrostingColorIds = [],
       centerDecorationColor = '#F6DEAB', centerDecorationColorId = null,
+      centerText = '', centerTextTop = '', centerTextMiddle = '', centerTextBottom = '', centerTextSpacing = 0.28, centerTextFont = 'script',
       centerTextColor = '#F6DEAB', centerTextColorId = null, centerTextColorMode = 'uniform',
       // Surface Treatment is Glaze-only now (Textured Buttercream moved to
       // exteriorFinishStyle — see the frostGeo branch below, and
@@ -2522,9 +2526,11 @@ const CakeScene = React.forwardRef(function CakeScene({
       // below, after topY/topRadius are known, via buildGlazeGeometry.
       surfaceTreatmentMode = null,
       surfaceTreatmentColorHex = '#F6DEAB',
+      surfaceTreatmentColorId = null,
       surfaceTreatmentPattern = 'naturalTear2', // one of GLAZE_PATTERNS ids, see GLAZE_PATTERN_CARVES above
       layerSurfaceTreatmentModes = [],
       layerSurfaceTreatmentColors = [],
+      layerSurfaceTreatmentColorIds = [],
       layerSurfaceTreatmentPatterns = [],
       sideCheckeredPatternSetId = null,
       sideTrianglePatternSetId = null,
@@ -2672,6 +2678,9 @@ const CakeScene = React.forwardRef(function CakeScene({
         const glazeColor = isIndividual
           ? (layerSurfaceTreatmentColors?.[p] || surfaceTreatmentColorHex || '#FFF8E7')
           : (surfaceTreatmentColorHex || '#FFF8E7');
+        const glazeColorId = isIndividual
+          ? (layerSurfaceTreatmentColorIds?.[p] || surfaceTreatmentColorId || null)
+          : (surfaceTreatmentColorId || null);
         const glazePattern = isIndividual
           ? (layerSurfaceTreatmentPatterns?.[p] || surfaceTreatmentPattern || 'naturalTear2')
           : (surfaceTreatmentPattern || 'naturalTear2');
@@ -2784,7 +2793,7 @@ const CakeScene = React.forwardRef(function CakeScene({
 
         // Glaze
         if (pieceHasGlaze) {
-          const glazeMat = makeGlazeMaterial(glazeColor);
+          const glazeMat = makeGlazeMaterial(glazeColor, glazeColorId);
           glazeMat.clippingPlanes = pieceClipConfig.drip.planes;
           glazeMat.clipIntersection = pieceClipConfig.drip.clipIntersection;
           glazeMat.clipShadows = true;
@@ -4272,6 +4281,9 @@ const CakeScene = React.forwardRef(function CakeScene({
         color: isIndividual
           ? (layerSurfaceTreatmentColors[i] || '#F6DEAB')
           : surfaceTreatmentColorHex,
+        colorId: isIndividual
+          ? (layerSurfaceTreatmentColorIds[i] || null)
+          : surfaceTreatmentColorId,
         mode: isIndividual ? (layerSurfaceTreatmentModes[i] || null) : surfaceTreatmentMode,
         pattern: isIndividual ? (layerSurfaceTreatmentPatterns[i] || 'longGaps') : surfaceTreatmentPattern,
         sideDecor: tierHasSideDecor,
@@ -4733,7 +4745,7 @@ const CakeScene = React.forwardRef(function CakeScene({
             : undefined,
         },
       );
-      const glazeMat = makeGlazeMaterial(surfaceTreatmentColorHex);
+      const glazeMat = makeGlazeMaterial(surfaceTreatmentColorHex, surfaceTreatmentColorId);
       glazeMat.clippingPlanes = overallClipConfig.drip.planes;
       glazeMat.clipIntersection = overallClipConfig.drip.clipIntersection;
       glazeMat.clipShadows = true;
@@ -4802,7 +4814,7 @@ const CakeScene = React.forwardRef(function CakeScene({
               : undefined,
           },
         );
-        const glazeMat = makeGlazeMaterial(descriptor.color);
+        const glazeMat = makeGlazeMaterial(descriptor.color, descriptor.colorId);
         glazeMat.clippingPlanes = tierClipConfig.drip.planes;
         glazeMat.clipIntersection = tierClipConfig.drip.clipIntersection;
         glazeMat.clipShadows = true;
@@ -4855,7 +4867,7 @@ const CakeScene = React.forwardRef(function CakeScene({
               : undefined,
           },
         );
-        const glazeMat = makeGlazeMaterial(descriptor.color);
+        const glazeMat = makeGlazeMaterial(descriptor.color, descriptor.colorId);
         glazeMat.clippingPlanes = overallClipConfig.drip.planes;
         glazeMat.clipIntersection = overallClipConfig.drip.clipIntersection;
         glazeMat.clipShadows = true;
@@ -5039,6 +5051,46 @@ const CakeScene = React.forwardRef(function CakeScene({
         centerItemRadii[`letterLower${ch}`] = getCenterItemRadius(`letterLower${ch}`, centerDecorScale);
       }
 
+      // ── Text-Aware Collision Bounds Calculation (2D Piping Inscription) ───
+      const isHandwritten = centerTextFont === 'handwritten';
+      const activeFont = isHandwritten ? getHandwrittenFont() : getPacificoFont();
+
+      const topStr = (centerTextTop || '').trim();
+      const middleStr = (centerTextMiddle || '').trim();
+      const bottomStr = (centerTextBottom || '').trim();
+      const hasExplicitSlots = Boolean(
+        centerTextTop !== undefined || centerTextMiddle !== undefined || centerTextBottom !== undefined
+      );
+
+      let activeTextSlots = [];
+      const spacingRatio = typeof centerTextSpacing === 'number' ? centerTextSpacing : 0.28;
+
+      if (hasExplicitSlots) {
+        if (topStr) activeTextSlots.push({ line: topStr, zRatio: -spacingRatio });
+        if (middleStr) activeTextSlots.push({ line: middleStr, zRatio: 0.00 });
+        if (bottomStr) activeTextSlots.push({ line: bottomStr, zRatio: spacingRatio });
+      } else if (centerText && centerText.trim()) {
+        const lines = centerText.split('\n').map((l) => l.trim()).filter(Boolean);
+        if (lines.length === 1) {
+          activeTextSlots.push({ line: lines[0], zRatio: 0.00 });
+        } else if (lines.length === 2) {
+          activeTextSlots.push({ line: lines[0], zRatio: -spacingRatio * 0.65 });
+          activeTextSlots.push({ line: lines[1], zRatio: spacingRatio * 0.65 });
+        } else if (lines.length >= 3) {
+          activeTextSlots.push({ line: lines[0], zRatio: -spacingRatio });
+          activeTextSlots.push({ line: lines[1], zRatio: 0.00 });
+          activeTextSlots.push({ line: lines[2], zRatio: spacingRatio });
+        }
+      }
+
+      const activeTextBounds = computeActiveTextBounds({
+        top: topStr,
+        middle: middleStr || (hasExplicitSlots ? '' : centerText),
+        bottom: bottomStr,
+        spacing: spacingRatio,
+        font: centerTextFont,
+      }, topRadius, 0.18);
+
       const edgeConfig = cakeConfig?.edge || { mode: edgeMode, top: edgeTop, bottom: edgeBottom, both: edgeBoth };
       const edgeObstacles = getEdgeDelicatesObstacles(edgeConfig, topRadius, exteriorFinishStyle);
       const delicatesBoundaryRadius = getDelicatesAwareBoundaryRadius(topRadius, edgeConfig, exteriorFinishStyle);
@@ -5051,13 +5103,74 @@ const CakeScene = React.forwardRef(function CakeScene({
         isFerreroRocherEdgeOnTop: isDelicatesEdgeOnTop,
         isDelicatesEdgeOnTop,
         edgeObstacles,
+        activeTextBounds,
         centerItemRadii,
-        // Place-tab items (cherry, strawberry, etc.) share Center's boundary
-        // (same top surface, same edge-treatment clearance) but use their
-        // own fixed radii, not scaled by centerDecorScale -- these items
-        // keep their real-world size regardless of the Center decoration scale slider.
         placeItemRadii: PLACE_ITEM_RADII,
       };
+
+      // ── Render 2D Piping Inscription Text ─────────────────────────────────
+      const textSlots = activeTextSlots;
+      if (textSlots.length > 0 && activeFont) {
+        const textMat = getFrostingMaterial(centerTextColor, centerTextColorId);
+        const textGroup = new THREE.Group();
+
+        textSlots.forEach((slot) => {
+          const textGeo = new TextGeometry(slot.line, {
+            font: activeFont,
+            size: isHandwritten ? 0.40 : 0.35,
+            depth: 0.015,
+            curveSegments: 8,
+            bevelEnabled: true,
+            bevelThickness: isHandwritten ? 0.03 : 0.025,
+            bevelSize: isHandwritten ? 0.015 : 0.01,
+            bevelSegments: 4,
+          });
+          textGeo.computeBoundingBox();
+          const bbox = textGeo.boundingBox;
+          const xOffset = -0.5 * (bbox.max.x - bbox.min.x);
+          const yOffset = -slot.zRatio * topRadius;
+
+          // Conform the text to the cake's domed surface
+          const R = topRadius - 0.15;
+          const pos = textGeo.attributes.position;
+          for (let v = 0; v < pos.count; v++) {
+            const vx = pos.getX(v);
+            const vy = pos.getY(v);
+            const vz = pos.getZ(v);
+
+            const worldX = vx + xOffset;
+            const worldZ = -(vy + yOffset);
+            const r = Math.sqrt(worldX * worldX + worldZ * worldZ);
+
+            let heightAtR = topLayerBaseY;
+            if (r < R) {
+              heightAtR += topLayerDomeHeight * (1 - (r / R) * (r / R));
+            }
+
+            pos.setZ(v, vz + heightAtR);
+          }
+          textGeo.computeVertexNormals();
+          textGeo.computeBoundingBox();
+          textGeo.computeBoundingSphere();
+
+          const textMesh = new THREE.Mesh(textGeo, textMat);
+          textMesh.position.set(xOffset, yOffset, 0);
+          textMesh.castShadow = true;
+          textMesh.receiveShadow = true;
+          textMesh.userData.blueprintRole = 'center';
+          textMesh.userData.isPipingText = true;
+          textMesh.userData.placedItemId = 'center-piping-text';
+          textGroup.add(textMesh);
+        });
+
+        textGroup.rotation.x = -Math.PI / 2;
+        textGroup.position.set(0, 0, 0);
+        textGroup.userData.blueprintRole = 'center';
+        textGroup.userData.isPipingText = true;
+        textGroup.userData.placedItemId = 'center-piping-text';
+        textGroup.updateMatrixWorld(true);
+        group.add(textGroup);
+      }
 
       // Center decorations are now placed individually via click-and-drop
       // (see the placedItems loop below, 'center-' tagged items) rather
@@ -5278,8 +5391,8 @@ const CakeScene = React.forwardRef(function CakeScene({
         }
       }
 
-      // Slot-placed and manually placed items (filtered against Edge Edible Delicates if active)
-      const itemsToRender = isDelicatesEdgeOnTop
+      // Slot-placed and manually placed items (filtered against Edge Edible Delicates and 2D text if active)
+      let itemsToRender = isDelicatesEdgeOnTop
         ? pruneItemsCollidingWithEdgeDelicates(
           placedItems,
           edgeConfig,
@@ -5288,6 +5401,14 @@ const CakeScene = React.forwardRef(function CakeScene({
           exteriorFinishStyle
         )
         : placedItems;
+
+      if (activeTextBounds && activeTextBounds.length > 0) {
+        itemsToRender = itemsToRender.filter((item) => {
+          if (!item) return false;
+          const fp = getItemFootprint(item, centerDecorScale);
+          return !isFootprintCollidingWithText(fp, activeTextBounds);
+        });
+      }
 
       for (const item of itemsToRender) {
         let px, pz, py;
@@ -5652,6 +5773,10 @@ const CakeScene = React.forwardRef(function CakeScene({
             if (current.userData?.placedItemId && (current.userData.itemType?.startsWith('center-') || isPlaceItemTool(current.userData.itemType))) {
               return { id: current.userData.placedItemId, group: current };
             }
+            if (current.userData?.isPipingText || current.userData?.placedItemId === 'center-piping-text') {
+              const node = findSelectableItemAtForId('center-piping-text');
+              return node || { id: 'center-piping-text', group: current };
+            }
             current = current.parent;
           }
         }
@@ -5699,6 +5824,16 @@ const CakeScene = React.forwardRef(function CakeScene({
             }
           }
           if (closest) return closest;
+
+          // If no placed decoration was clicked, check if click is within active text bounds
+          const activeTextBounds = topMetricsRef.current?.activeTextBounds;
+          if (activeTextBounds && activeTextBounds.length > 0) {
+            const probeFp = { type: 'circle', x: local.x, z: local.z, radius: 0.15 };
+            if (isFootprintCollidingWithText(probeFp, activeTextBounds)) {
+              const textNode = findSelectableItemAtForId('center-piping-text');
+              if (textNode) return textNode;
+            }
+          }
         }
 
         return null;
@@ -5718,6 +5853,7 @@ const CakeScene = React.forwardRef(function CakeScene({
           ? findSelectableItemAtForId(selectedCenterItemIdRef.current)
           : null;
         if (hovered?.group) {
+          hovered.group.updateMatrixWorld?.(true);
           const hoverHelper = new THREE.BoxHelper(hovered.group, '#F6A6C1');
           hoverHelper.material.depthTest = false;
           hoverHelper.material.depthWrite = false;
@@ -5726,6 +5862,7 @@ const CakeScene = React.forwardRef(function CakeScene({
           overlay.add(hoverHelper);
         }
         if (selected?.group && selected.id !== hovered?.id) {
+          selected.group.updateMatrixWorld?.(true);
           const selectedHelper = new THREE.BoxHelper(selected.group, '#F04F87');
           selectedHelper.material.depthTest = false;
           selectedHelper.material.depthWrite = false;
@@ -5741,8 +5878,12 @@ const CakeScene = React.forwardRef(function CakeScene({
         if (!cakeGroupRef.current) return null;
         let match = null;
         cakeGroupRef.current.traverse((object) => {
-          if (!match && object.userData?.placedItemId === itemId) {
-            match = { id: itemId, group: object };
+          if (!match) {
+            if (itemId === 'center-piping-text' && (object.userData?.isPipingText || object.userData?.placedItemId === 'center-piping-text') && object.isGroup) {
+              match = { id: itemId, group: object };
+            } else if (object.userData?.placedItemId === itemId) {
+              match = { id: itemId, group: object };
+            }
           }
         });
         return match;
@@ -5793,7 +5934,7 @@ const CakeScene = React.forwardRef(function CakeScene({
         const candidateToolType = `center-${designId}-${orientation || 'default'}`;
         const candidateFp = getItemFootprint({ type: candidateToolType, x, z, rotation, tiltX, tiltZ }, centerDecorScale);
 
-        const { centerPlacementBoundaryRadius, radius, edgeObstacles = [] } = topMetricsRef.current || {};
+        const { centerPlacementBoundaryRadius, radius, edgeObstacles = [], activeTextBounds = [] } = topMetricsRef.current || {};
         const boundaryR = centerPlacementBoundaryRadius ?? ((radius || 4) * 0.88);
         if (!isFootprintInBoundary(candidateFp, boundaryR, radius)) {
           return { x, z, valid: false, reason: 'boundary' };
@@ -5803,6 +5944,10 @@ const CakeScene = React.forwardRef(function CakeScene({
           if (doFootprintsClash(candidateFp, obs, 0.02)) {
             return { x, z, valid: false, reason: 'edge-overlap' };
           }
+        }
+
+        if (isFootprintCollidingWithText(candidateFp, activeTextBounds)) {
+          return { x, z, valid: false, reason: 'text-overlap' };
         }
 
         for (const item of placedItems) {
@@ -5824,7 +5969,7 @@ const CakeScene = React.forwardRef(function CakeScene({
         const centerDecorScale = topMetricsRef.current?.centerDecorScale ?? 1;
         const candidateFp = getItemFootprint({ type: toolType, x, z }, centerDecorScale);
 
-        const { centerPlacementBoundaryRadius, radius, edgeObstacles = [] } = topMetricsRef.current || {};
+        const { centerPlacementBoundaryRadius, radius, edgeObstacles = [], activeTextBounds = [] } = topMetricsRef.current || {};
         const boundaryR = centerPlacementBoundaryRadius ?? ((radius || 4) * 0.88);
         if (!isFootprintInBoundary(candidateFp, boundaryR, radius)) {
           return { x, z, valid: false, reason: 'boundary' };
@@ -5834,6 +5979,10 @@ const CakeScene = React.forwardRef(function CakeScene({
           if (doFootprintsClash(candidateFp, obs, 0.02)) {
             return { x, z, valid: false, reason: 'edge-overlap' };
           }
+        }
+
+        if (isFootprintCollidingWithText(candidateFp, activeTextBounds)) {
+          return { x, z, valid: false, reason: 'text-overlap' };
         }
 
         const placedItems = cakeConfigRef.current?.placedItems || [];

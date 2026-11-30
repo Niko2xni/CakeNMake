@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const { test, afterEach, mock } = require('node:test');
 const {
   createReservationEmailService,
+  generateBlackWhiteReceiptPdfBuffer,
   buildEmailContent,
   buildBalancePaidEmailContent,
   buildOrderCompletedEmailContent,
@@ -12,6 +13,37 @@ const { ensureCheckoutReservation } = require('../src/services/checkoutReservati
 const Reservation = require('../src/models/Reservation');
 
 afterEach(() => mock.restoreAll());
+
+test('generateBlackWhiteReceiptPdfBuffer creates valid PDF and includes status in filename', () => {
+  const reservation = {
+    _id: '671b5678901234567890abcd',
+    designName: 'Ube Velvet Bloom',
+    totalPrice: 2400,
+    downPayment: { amount: 1200, isPaid: true },
+    status: 'in_production',
+  };
+  const { filename, buffer } = generateBlackWhiteReceiptPdfBuffer(reservation);
+  assert.equal(filename, 'cakenmake-receipt-7890abcd-in-production-customer.pdf');
+  assert.ok(Buffer.isBuffer(buffer));
+  assert.ok(buffer.length > 500);
+  assert.ok(buffer.toString('utf8', 0, 10).startsWith('%PDF-'));
+});
+
+test('generateBlackWhiteReceiptPdfBuffer updates filename dynamically when status changes', () => {
+  const reservation = {
+    _id: '671b5678901234567890abcd',
+    totalPrice: 3000,
+    downPayment: { amount: 1500, isPaid: true },
+  };
+  const confirmed = generateBlackWhiteReceiptPdfBuffer({ ...reservation, status: 'confirmed' });
+  assert.equal(confirmed.filename, 'cakenmake-receipt-7890abcd-confirmed-customer.pdf');
+
+  const inProd = generateBlackWhiteReceiptPdfBuffer({ ...reservation, status: 'in_production' });
+  assert.equal(inProd.filename, 'cakenmake-receipt-7890abcd-in-production-customer.pdf');
+
+  const completed = generateBlackWhiteReceiptPdfBuffer({ ...reservation, status: 'completed' });
+  assert.equal(completed.filename, 'cakenmake-receipt-7890abcd-completed-customer.pdf');
+});
 
 test('buildEmailContent formats subject, text, and html with all reservation details', () => {
   const content = buildEmailContent({
@@ -85,7 +117,7 @@ test('buildEmailContent escapes dynamic HTML and removes header line breaks', ()
   assert.equal(content.subject, 'Reservation Confirmation: Cake Bcc: attacker@example.com - CakeNMake');
 });
 
-test('sendReservationConfirmationEmail resolves user and platform and delivers email', async () => {
+test('sendReservationConfirmationEmail resolves user and platform and delivers email with B&W receipt attachment', async () => {
   let sentMessage = null;
   const mockMailDelivery = {
     configured: true,
@@ -125,6 +157,7 @@ test('sendReservationConfirmationEmail resolves user and platform and delivers e
   });
 
   const reservation = {
+    _id: '671b11112222333344445555',
     user: 'user_123',
     platform: 'plat_123',
     designName: 'Floral Strawberry Cake',
@@ -139,6 +172,13 @@ test('sendReservationConfirmationEmail resolves user and platform and delivers e
   assert.equal(sentMessage.to, 'maria@example.com');
   assert.ok(sentMessage.subject.includes('Floral Strawberry Cake'));
   assert.ok(sentMessage.text.includes('Sweet Delights Bakery'));
+
+  // Attachment assertions
+  assert.ok(Array.isArray(sentMessage.attachments));
+  assert.equal(sentMessage.attachments.length, 1);
+  assert.equal(sentMessage.attachments[0].filename, 'cakenmake-receipt-44445555-confirmed-customer.pdf');
+  assert.ok(Buffer.isBuffer(sentMessage.attachments[0].content));
+  assert.equal(sentMessage.attachments[0].contentType, 'application/pdf');
 });
 
 test('sendReservationConfirmationEmail handles already populated user and platform', async () => {
@@ -156,6 +196,7 @@ test('sendReservationConfirmationEmail handles already populated user and platfo
   });
 
   const reservation = {
+    _id: '671b99998888777766665555',
     user: { _id: 'u1', email: 'john@example.com', displayName: 'John Doe' },
     platform: { _id: 'p1', name: 'Mamshie Custom Cakes' },
     designName: 'Birthday Cake',
@@ -169,6 +210,8 @@ test('sendReservationConfirmationEmail handles already populated user and platfo
   assert.equal(sentMessage.to, 'john@example.com');
   assert.ok(sentMessage.text.includes('John Doe'));
   assert.ok(sentMessage.text.includes('Mamshie Custom Cakes'));
+  assert.ok(Array.isArray(sentMessage.attachments));
+  assert.equal(sentMessage.attachments[0].filename, 'cakenmake-receipt-66665555-confirmed-customer.pdf');
 });
 
 test('sendReservationConfirmationEmail skips gracefully when user has no email', async () => {
@@ -261,7 +304,7 @@ test('buildBalancePaidEmailContent creates balance paid notification and in-prod
   assert.ok(content.html.includes('In Production'));
 });
 
-test('sendBalancePaymentEmail delivers balance email to customer', async () => {
+test('sendBalancePaymentEmail delivers balance email to customer with B&W receipt attachment', async () => {
   let sentPayload = null;
   const mockMailDelivery = {
     configured: true,
@@ -292,6 +335,9 @@ test('sendBalancePaymentEmail delivers balance email to customer', async () => {
   assert.equal(sentPayload.to, 'client@example.com');
   assert.ok(sentPayload.subject.includes('Balance Payment Received'));
   assert.ok(sentPayload.text.includes('REF-1000'));
+  assert.ok(Array.isArray(sentPayload.attachments));
+  assert.equal(sentPayload.attachments[0].filename, 'cakenmake-receipt-7890abcd-in-production-customer.pdf');
+  assert.ok(Buffer.isBuffer(sentPayload.attachments[0].content));
 });
 
 test('only one concurrent worker can claim and send a confirmation', async () => {
@@ -425,7 +471,7 @@ test('buildOrderCompletedEmailContent formats completion email and contains no b
   assert.ok(content.html.includes('My Orders'));
 });
 
-test('sendOrderCompletedEmail resolves user and platform and delivers completion email', async () => {
+test('sendOrderCompletedEmail resolves user and platform and delivers completion email with B&W receipt attachment', async () => {
   let sentMessage = null;
   const mockMailDelivery = {
     configured: true,
@@ -468,5 +514,7 @@ test('sendOrderCompletedEmail resolves user and platform and delivers completion
   assert.equal(sentMessage.subject, 'Order Completed: Floral Tier Cake - CakeNMake');
   assert.equal(sentMessage.text.toLowerCase().includes('blueprint'), false);
   assert.equal(sentMessage.html.toLowerCase().includes('blueprint'), false);
+  assert.ok(Array.isArray(sentMessage.attachments));
+  assert.equal(sentMessage.attachments[0].filename, 'cakenmake-receipt-00000099-completed-customer.pdf');
+  assert.ok(Buffer.isBuffer(sentMessage.attachments[0].content));
 });
-

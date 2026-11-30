@@ -10,7 +10,7 @@ import SendBakeryModal from '@/components/bakery/SendBakeryModal';
 import useDesignAiChat from '@/hooks/useDesignAiChat';
 import GuestAuthModal from '@/components/auth/GuestAuthModal';
 import DesignerTutorial, { TUTORIAL_STEPS } from '@/components/tutorial/DesignerTutorial';
-import { Home, X, Send, Cloud, CloudOff, Loader2, RotateCcw, RotateCw, SlidersHorizontal, HelpCircle, LogIn, AlertCircle } from 'lucide-react';
+import { Home, X, Send, Cloud, CloudOff, Loader2, RotateCcw, RotateCw, SlidersHorizontal, HelpCircle, LogIn, AlertCircle, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { blueprintApi, designApi, pricingApi, templateApi } from '@/services/api';
@@ -904,11 +904,14 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
     };
   }, [account?._id, account?.id, captureThumbnail]);
 
-  const handlePaymentComplete = useCallback(async (selectedDate, fulfillmentDetails) => {
-    // Reset blueprint captures so this submission always photographs the current design
-    blueprintViewsRef.current = null;
-    blueprintTiersRef.current = null;
-    submittedBlueprintRef.current = null;
+  const handlePaymentComplete = useCallback(async (selectedDate, fulfillmentDetails, options = {}) => {
+    const isRetry = Boolean(options.isRetry);
+    // Reset blueprint captures so a fresh submission always photographs the current design
+    if (!isRetry) {
+      blueprintViewsRef.current = null;
+      blueprintTiersRef.current = null;
+      submittedBlueprintRef.current = null;
+    }
 
     // Blueprint captures: Start Page hero + Angle Page (Front / Back / Top / Side). Taken exactly once, right
     // when Send to Bakery succeeds and before any awaits, so the scene is
@@ -992,24 +995,28 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
         reader.readAsDataURL(snapshot.pdf);
       });
     }
-    const result = await blueprintApi.submit({
-      submissionId: snapshot.submissionId,
-      designName: snapshot.designName,
-      customerName: snapshot.customerName,
-      deliveryDate: snapshot.deliveryDate,
-      designSnapshot: snapshot.config,
-      quoteSnapshot: snapshot.quote,
-      pdfBase64: snapshot.pdfBase64,
-      paymentMode: 'simulated',
-      paymentCompleted: true,
-    });
-    if (result.status !== 'ready') throw new Error('Your order is still being processed. Please retry shortly.');
-    snapshot.platformId = result.platformId;
+    if (!snapshot.submitted) {
+      const result = await blueprintApi.submit({
+        submissionId: snapshot.submissionId,
+        designName: snapshot.designName,
+        customerName: snapshot.customerName,
+        deliveryDate: snapshot.deliveryDate,
+        designSnapshot: snapshot.config,
+        quoteSnapshot: snapshot.quote,
+        pdfBase64: snapshot.pdfBase64,
+        paymentMode: 'simulated',
+        paymentCompleted: true,
+      });
+      if (result.status !== 'ready') throw new Error('Your order is still being processed. Please retry shortly.');
+      snapshot.platformId = result.platformId;
+      snapshot.submitted = true;
+    }
 
     const convos = await chatApi.listConversations();
-    let convoId = convos.conversations?.find(
-      (conversation) => conversation.platform?.id === snapshot.platformId,
-    )?.id || null;
+    let openConvo = convos.conversations?.find(
+      (conversation) => conversation.platform?.id === snapshot.platformId && conversation.status === 'open',
+    );
+    let convoId = openConvo?.id || null;
     if (!convoId) {
       const created = await chatApi.createConversation(snapshot.platformId);
       convoId = created?.conversation?.id;
@@ -1068,7 +1075,7 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
       } else {
         targetDate.setDate(targetDate.getDate() + 3);
       }
-      await handlePaymentComplete(targetDate, orderContext?.fulfillment || null);
+      await handlePaymentComplete(targetDate, orderContext?.fulfillment || null, { isRetry: true });
       setResendNotification('Order successfully sent to bakery!');
       setTimeout(() => {
         const targetConvoId = activeOrderConvoIdRef.current || submittedBlueprintRef.current?.convoId;
@@ -1242,22 +1249,27 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
   }, [handlePlaceUndo, handlePlaceRedo]);
 
   const handlePlacementBlocked = useCallback((reason) => {
-    if (reason === 'overlap' || reason === 'boundary' || reason === 'edge-overlap' || reason === 'text-overlap') {
-      if (overlapTimerRef.current) clearTimeout(overlapTimerRef.current);
-      let msg = "Can't place here — too close to another item";
-      if (reason === 'boundary') {
-        msg = "Can't place here — too close to the cake edge";
-      } else if (reason === 'edge-overlap') {
-        msg = "Can't place here — too close to the edge Ferrero Rocher";
-      } else if (reason === 'text-overlap') {
-        msg = "Can't place here — overlaps cake text";
-      }
-      setOverlapMessage(msg);
-      setOverlapWarning(true);
-      overlapTimerRef.current = setTimeout(() => {
-        setOverlapWarning(false);
-      }, 2000);
+    if (!reason) return;
+    if (overlapTimerRef.current) clearTimeout(overlapTimerRef.current);
+    let msg = "Can't place here — too close to another item";
+    if (typeof reason === 'string' && (reason.startsWith('Notice:') || reason.startsWith('Warning:') || reason.includes(' '))) {
+      msg = reason;
+    } else if (reason === 'boundary') {
+      msg = "Can't place here — too close to the cake edge";
+    } else if (reason === 'edge-overlap') {
+      msg = "Can't place here — too close to the edge Ferrero Rocher";
+    } else if (reason === 'text-overlap') {
+      msg = "Warning: Can't place here — Piping Text is in this space!";
+    } else if (reason === 'piece-limit') {
+      msg = "Only one decoration allowed per mini cake";
+    } else if (reason === 'limit') {
+      msg = "Maximum limit reached for this item";
     }
+    setOverlapMessage(msg);
+    setOverlapWarning(true);
+    overlapTimerRef.current = setTimeout(() => {
+      setOverlapWarning(false);
+    }, 3000);
   }, []);
 
   useEffect(() => {
@@ -1343,6 +1355,18 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
       setToolPanelModeUi('design');
       setPanelOpen(true);
       setActiveTab('center');
+
+      if (id === 'center-piping-text' || id === 'piping-text') {
+        setConfig((prev) => ({
+          ...prev,
+          center: {
+            ...(prev.center || {}),
+            mode: 'text',
+            textCategory: 'piping',
+          },
+        }));
+        return;
+      }
 
       setConfig((prev) => {
         const items = prev.place?.items || [];
@@ -1729,8 +1753,9 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
                 transition={{ duration: 0.18 }}
                 className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 pointer-events-none"
               >
-                <div className="bg-destructive text-destructive-foreground text-sm font-medium px-4 py-2 rounded-xl shadow-lg">
-                  {overlapMessage || "Can't place here — too close to another item"}
+                <div className="flex items-center gap-2 bg-destructive text-destructive-foreground text-sm font-medium px-4 py-2.5 rounded-xl shadow-xl border border-destructive/20">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-amber-300" />
+                  <span>{overlapMessage || "Can't place here — too close to another item"}</span>
                 </div>
               </motion.div>
             )}
@@ -1785,6 +1810,7 @@ export default function DesignerWorkSpace({ isGuestPage = false }) {
               onModeUiChange={handleModeUiChange}
               expandedSections={expandedSections}
               onExpandedSectionsChange={setExpandedSections}
+              onWarning={handlePlacementBlocked}
             />
           </div>
         )}

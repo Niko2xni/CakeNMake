@@ -345,7 +345,7 @@ export default function BakeryTeamChat() {
   return (
     <div className={`cn-bakery-chat flex h-full gap-4 ${activeChannelKey ? 'has-active-chat' : ''}`}>
       {/* Left Sidebar: Team Room & Direct Employee List */}
-      <div className="cn-bakery-chat-list w-80 flex-shrink-0 rounded-2xl border border-pink-100 shadow-sm bg-white flex flex-col overflow-hidden">
+      <div className="cn-bakery-chat-list w-80 flex-shrink-0 border-r border-gray-100 bg-white flex flex-col overflow-hidden">
         <header className="flex-shrink-0 border-b border-pink-100 px-4 py-3 flex items-start justify-between gap-2">
           <div>
             <h1 className="font-bold text-gray-900">Team &amp; Staff Chat</h1>
@@ -523,7 +523,7 @@ export default function BakeryTeamChat() {
         onDragLeave={controller.handleDragLeave}
         onDrop={controller.handleDrop}
         onPaste={controller.handlePaste}
-        className="cn-bakery-chat-thread relative flex-1 min-w-0 rounded-2xl border border-pink-100 shadow-sm bg-white flex flex-col overflow-hidden"
+        className="cn-bakery-chat-thread relative flex-1 min-w-0 bg-white flex flex-col overflow-hidden pl-4"
       >
         {controller.isDraggingFile && (
           <div className="absolute inset-3 z-20 rounded-2xl border-2 border-dashed border-pink-400 bg-pink-50/90 backdrop-blur-sm flex flex-col items-center justify-center pointer-events-none text-center px-6">

@@ -209,6 +209,11 @@ export default function BakeryChatOverview() {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState(null);
   const [filter, setFilter] = useState('all');
+  const [customerLimit, setCustomerLimit] = useState(30);
+
+  useEffect(() => {
+    setCustomerLimit(30);
+  }, [search, filter]);
   const [refreshing, setRefreshing] = useState(false);
   const reviewRef = useRef(null);
   const customerRef = useRef(null);
@@ -247,8 +252,8 @@ export default function BakeryChatOverview() {
     target.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     target.current?.focus({ preventScroll: true });
   }
-  return <div className="cn-chat-overview h-full flex flex-col min-h-0 rounded-2xl border border-pink-100 bg-white shadow-sm overflow-hidden">
-    <CustomScrollbar className="flex-1 min-h-0" contentClassName="mx-auto max-w-[1600px] space-y-4 p-4 sm:p-5 lg:p-6">
+  return <div className="cn-chat-overview w-full flex flex-col rounded-2xl border border-pink-100 bg-white shadow-sm pb-8">
+    <div className="w-full space-y-4 p-4 sm:p-5 lg:p-6">
     <header className="flex items-start justify-between gap-3">
       <div>
         <h1 className="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">Chats Overview</h1>
@@ -276,7 +281,7 @@ export default function BakeryChatOverview() {
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter customer accounts">{[['all', 'All customers'], ['suspended', 'Suspended'], ['banned', 'Banned']].map(([value, label]) => <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)} className={`min-h-10 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${filter === value ? 'bg-pink-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-pink-50'}`}>{label}</button>)}</div>
         </div>
         <div className="max-h-[460px] overflow-y-auto divide-y divide-gray-100">
-          {visible.map((customer) => <button key={customer._id} onClick={() => setSelected(customer._id)} aria-pressed={selected === customer._id} className={`group flex w-full items-center gap-3.5 px-4 py-3.5 ${selected === customer._id ? 'bg-pink-50/70 border-l-4 border-l-pink-500 pl-3' : ''} text-left text-sm transition-colors hover:bg-pink-50/40 focus-visible:outline-pink-500`}>
+          {visible.slice(0, customerLimit).map((customer) => <button key={customer._id} onClick={() => setSelected(customer._id)} aria-pressed={selected === customer._id} className={`group flex w-full items-center gap-3.5 px-4 py-3.5 ${selected === customer._id ? 'bg-pink-50/70 border-l-4 border-l-pink-500 pl-3' : ''} text-left text-sm transition-colors hover:bg-pink-50/40 focus-visible:outline-pink-500`}>
           <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-pink-100/70 text-xs font-semibold text-pink-700">{(customer.displayName || customer.email || '?').split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium text-gray-900">{customer.displayName || customer.email}</span>
@@ -293,6 +298,17 @@ export default function BakeryChatOverview() {
           )}
           <ChevronRight size={16} aria-hidden="true" className="hidden shrink-0 text-gray-400 group-hover:text-pink-600 sm:block" />
         </button>)}
+          {visible.length > customerLimit && (
+            <div className="p-3 text-center border-t border-gray-100 bg-gray-50/30">
+              <button
+                type="button"
+                onClick={() => setCustomerLimit((prev) => prev + 30)}
+                className="w-full py-2 px-3 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold transition-colors"
+              >
+                Show more
+              </button>
+            </div>
+          )}
         {visible.length === 0 && <div className="flex flex-col items-center px-5 py-12 text-center"><Users size={24} aria-hidden="true" className="mb-3 text-gray-400" /><p className="text-sm font-medium text-gray-700">No customers found</p><p className="mt-1 text-xs text-gray-500">Try a different search or account filter.</p>{(search || filter !== 'all') && <button type="button" className={`${button} mt-3`} onClick={() => { setSearch(''); setFilter('all'); }}>Clear filters</button>}</div>}
         </div>
         <div className="shrink-0 border-t border-gray-100 bg-gray-50/60 px-5 py-3 text-xs text-gray-500">Showing {visible.length} of {data.customers.length} customers</div>
@@ -303,6 +319,6 @@ export default function BakeryChatOverview() {
       </div>
       </div>
     </>}
-    </CustomScrollbar>
+    </div>
   </div>;
 }

@@ -31,20 +31,18 @@ import { SUGAR_COLOR_MODES, SUGAR_COLORS } from '@/lib/cakeConfig';
 let lastColorPage = 0;
 
 export default function SugarColorSection({
-  sugarColor,
+  sugarColor = { mode: 'default', colorId: 'vanilla' },
   exteriorFinish,
   onChange,
   children,
   showDefaultColorPicker = false,
   colorOverrideDisabled = false,
-  // Glaze's coat is thin/poured, not a full buttercream build, so the six
-  // Pattern/multi-tone colors (Marble/Ombré/Rainbow Swirl/Gold Shimmer/
+  // When excludePatternColors is explicitly enabled by a specialized caller,
+  // the six Pattern/multi-tone colors (Marble/Ombré/Rainbow Swirl/Gold Shimmer/
   // Watercolor Pastel Mix/Red-White Gradient — all tagged `isPattern` in
-  // cakeConfig.js) don't apply there the way they do on a frosted or
-  // piped surface. Filling/Exterior Finish leave this false and keep
-  // seeing all 18 override colors; only the Surface Treatment/Glaze call
-  // in ToolPanel.jsx's renderSugarColor sets it, dropping the grid to the
-  // 12 flat colors from the Plain accents + Designer palette groups.
+  // cakeConfig.js) are excluded. By default, it is false so all sections
+  // (Filling, Exterior Finish, Surface Treatment, Side, Edge) see the full
+  // palette including gradient colors.
   excludePatternColors = false,
 }) {
   const mode = sugarColor.mode || 'default';
@@ -76,13 +74,11 @@ export default function SugarColorSection({
   // picking "Pick Color → Vanilla" would just reproduce what Match
   // Flavor mode already gives for free from Exterior Finish's flavor, so
   // keeping them here was pure redundant clutter. When excludePatternColors
-  // is set, the six Pattern/multi-tone colors are dropped too, leaving
+  // is set, the Pattern/multi-tone colors are dropped, leaving
   // just the 12 flat colors (Plain accents + Designer palette).
-  // Temporarily hide ALL gradient/pattern colors (isPattern).
   const overrideColors = SUGAR_COLORS.filter((c) =>
     !c.isFlavorMirror && 
-    !(excludePatternColors && c.isPattern) &&
-    !c.isPattern // Temporarily hide ALL gradient colors
+    !(excludePatternColors && c.isPattern)
   );
   const defaultColors = SUGAR_COLORS.filter((c) => c.isFlavorMirror);
   const COLORS_PER_PAGE = 6;

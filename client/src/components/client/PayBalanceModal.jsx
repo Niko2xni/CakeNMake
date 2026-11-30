@@ -227,6 +227,38 @@ export default function PayBalanceModal({
                   </span>
                 </div>
 
+                {isProcessing && (
+                  <div
+                    role="status"
+                    aria-label="Processing simulated GCash payment"
+                    className="bg-[#007DFF]/5 border border-[#007DFF]/20 rounded-2xl p-4 space-y-3 animate-in fade-in duration-200"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="relative w-10 h-10 rounded-xl bg-[#007DFF] text-white flex items-center justify-center shrink-0 shadow-md shadow-[#007DFF]/20">
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-bold text-xs text-gray-900">Processing GCash Balance Payment</p>
+                        <p className="text-[11px] text-gray-500">Securing transaction & updating order status…</p>
+                      </div>
+                    </div>
+                    {/* Animated visual progress bar */}
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[10px] text-gray-500 font-medium">
+                        <span>Authorizing with gateway</span>
+                        <span className="text-[#007DFF] font-bold">In progress…</span>
+                      </div>
+                      <div className="w-full bg-gray-100 rounded-full h-2 overflow-hidden border border-gray-200/60 p-0.5">
+                        <div className="bg-gradient-to-r from-[#007DFF] via-blue-500 to-emerald-500 h-full rounded-full animate-pulse w-4/5 transition-all duration-500" />
+                      </div>
+                    </div>
+                    <p className="text-[10.5px] text-gray-500 text-center flex items-center justify-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                      Please wait while we confirm your payment and start cake production…
+                    </p>
+                  </div>
+                )}
+
                 {isPaymentCutoff && (
                   <div role="alert" className="p-3 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-amber-950 space-y-1">
                     <div className="flex items-center gap-1.5 font-bold text-amber-900">

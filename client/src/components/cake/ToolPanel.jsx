@@ -65,6 +65,7 @@ export default function ToolPanel({
   expandedSections: controlledExpandedSections,
   onExpandedSectionsChange,
   onClose,
+  onWarning,
 }) {
   const [internalAiThinking, setInternalAiThinking] = useState(false);
   const isAiBusy = Boolean(aiChatSession?.thinking || internalAiThinking);
@@ -439,14 +440,8 @@ export default function ToolPanel({
         sugarColor={activeColor}
         onChange={(newSugarColor) => updateContextSugarColor(context, newSugarColor)}
         showDefaultColorPicker
-        // Glaze ('surface') is a thin poured coat, not a full buttercream
-        // build, so the six Pattern/multi-tone colors don't apply the way
-        // they do on Filling/Exterior Finish — see excludePatternColors'
-        // doc comment in SugarColorSection.jsx. Scoped to just this
-        // context rather than passed unconditionally, so if this same
-        // helper gets reused for Center/Edge/Side later, they aren't
-        // silently opted into the same restriction without being asked.
-        excludePatternColors={context === 'surface'}
+        // Surface Treatment ('surface') now supports all gradient and pattern colors as well.
+        excludePatternColors={false}
       />
     );
   };
@@ -949,6 +944,7 @@ export default function ToolPanel({
                           ...config,
                           sugarColorOverrides: { ...(config.sugarColorOverrides || {}), center: newSugarColor },
                         })}
+                        onWarning={onWarning}
                       />
                     </>
                   )}

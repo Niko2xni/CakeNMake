@@ -16,6 +16,11 @@ export function isOrderDepositPaid(payment) {
 export default function BakeryPaymentHistory({ payments, loading, onOpenReservation }) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
+  const [displayLimit, setDisplayLimit] = useState(30);
+
+  React.useEffect(() => {
+    setDisplayLimit(30);
+  }, [search, filter]);
   const filtered = payments.filter(payment => {
     const isDepositPaid = isOrderDepositPaid(payment);
     const matchesStatus = filter === 'all' || isDepositPaid === (filter === 'paid');
@@ -25,14 +30,14 @@ export default function BakeryPaymentHistory({ payments, loading, onOpenReservat
   return <div className="flex h-full min-h-0 flex-col">
     <div className="flex flex-wrap items-center gap-3 border-b border-pink-100 p-4">
       <div className="relative min-w-0 flex-1 basis-64"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" /><input aria-label="Search payment history" placeholder="Search customer, cake or payment reference" value={search} onChange={event => setSearch(event.target.value)} className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 pl-9 pr-10 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400" />{search && <button type="button" aria-label="Clear payment search" onClick={() => setSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 p-2"><X className="h-4 w-4 text-gray-500" /></button>}</div>
-      <label className="flex items-center gap-2 text-xs text-gray-500">Payment<select aria-label="Filter payment history" value={filter} onChange={event => setFilter(event.target.value)} className="h-11 rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-700"><option value="all">All payments</option><option value="paid">Paid</option><option value="unpaid">Unpaid</option></select></label>
-      <span role="status" className="text-xs text-gray-500">{loading ? 'Loading…' : `${filtered.length} records`}</span>
+      <label className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-gray-700">Payment<select aria-label="Filter payment history" value={filter} onChange={event => setFilter(event.target.value)} className="h-11 rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-700"><option value="all">All payments</option><option value="paid">Paid</option><option value="unpaid">Unpaid</option></select></label>
+      <span role="status" className="text-xs font-semibold text-gray-500">{loading ? 'Loading…' : `${filtered.length} records`}</span>
     </div>
-    <CustomScrollbar className="flex-1 min-h-0" contentClassName="p-4">
+    <CustomScrollbar className="flex-1 min-h-0" contentClassName="p-4 pb-36 sm:pb-44">
     {loading ? <div role="status" aria-label="Loading payments"><AdminRowsSkeleton count={6} avatar /></div> : payments.length === 0 ?
       <p className="py-8 text-center text-sm text-gray-400">No payment records yet.</p> :
       filtered.length === 0 ? <div className="py-12 text-center"><p className="text-sm font-semibold text-gray-700">No matching payments.</p><button type="button" onClick={() => { setSearch(''); setFilter('all'); }} className="mt-3 rounded-lg border px-3 py-2 text-sm text-pink-600">Clear filters</button></div> :
-      <div className="space-y-2">{filtered.map((payment) => <button key={payment._id} type="button"
+      <div className="space-y-2">{filtered.slice(0, displayLimit).map((payment) => <button key={payment._id} type="button"
         onClick={() => onOpenReservation(payment)} aria-label={`Open reservation for ${payment.user?.displayName || payment.user?.name || 'Unknown customer'}`}
         className="w-full flex items-center gap-4 rounded-xl border border-gray-200 px-4 py-3 text-left hover:border-pink-300 hover:bg-pink-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-400 transition-colors">
         <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0 text-gray-500 border border-gray-200/60">
@@ -40,12 +45,12 @@ export default function BakeryPaymentHistory({ payments, loading, onOpenReservat
         </div>
         <div className="flex-1 min-w-[160px] space-y-0.5">
           <div className="flex items-baseline gap-2 flex-wrap">
-            <span className="text-sm font-semibold text-gray-900">{payment.user?.displayName || payment.user?.name || 'Unknown customer'}</span>
+            <span className="text-sm sm:text-base font-bold text-gray-900">{payment.user?.displayName || payment.user?.name || 'Unknown customer'}</span>
             {payment.designName && (
-              <span className="text-xs text-pink-600 font-medium">· {payment.designName}</span>
+              <span className="text-xs sm:text-sm text-pink-600 font-semibold">· {payment.designName}</span>
             )}
           </div>
-          <div className="flex items-center gap-1.5 flex-wrap text-xs text-gray-500">
+          <div className="flex items-center gap-1.5 flex-wrap text-xs text-gray-600 font-medium mt-0.5">
             <span>Reservation date: {date(payment.createdAt)}</span>
             {payment.downPayment?.isPaid && (
               <>
@@ -62,7 +67,7 @@ export default function BakeryPaymentHistory({ payments, loading, onOpenReservat
                     ? `DEMO-DP-${downAmount}-${String(payment._id).slice(-6).toUpperCase()}`
                     : payment.downPayment.paymentReference;
                   return (
-                    <span className="font-mono text-[11px] text-gray-500 truncate max-w-[200px]" title={displayRef}>
+                    <span className="font-mono text-[11px] sm:text-xs text-gray-600 font-medium truncate max-w-[220px]" title={displayRef}>
                       Ref: {displayRef}
                     </span>
                   );
@@ -71,9 +76,9 @@ export default function BakeryPaymentHistory({ payments, loading, onOpenReservat
             )}
           </div>
         </div>
-        <div className="flex items-center gap-3.5 flex-shrink-0">
-          <div className="text-right text-xs text-gray-500 space-y-0.5 border-l border-pink-100 pl-4">
-            <p className="text-sm font-bold text-gray-900">Total: {peso(payment.totalPrice)}</p>
+        <div className="flex items-center gap-4 flex-shrink-0 w-72 sm:w-80 border-l border-gray-200 pl-4 justify-end">
+          <div className="text-right text-xs text-gray-600 space-y-0.5 flex-1 min-w-0">
+            <p className="text-sm sm:text-base font-bold text-gray-900">Total: {peso(payment.totalPrice)}</p>
             {(() => {
               const downAmount = Number(payment.downPayment?.amount || 0);
               const rawBal = Math.max(0, Number(payment.totalPrice || 0) - downAmount);
@@ -96,7 +101,7 @@ export default function BakeryPaymentHistory({ payments, loading, onOpenReservat
               );
             })()}
           </div>
-          <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border flex-shrink-0 ${
+          <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border flex-shrink-0 w-24 text-center ${
             payment.status === 'completed'
               ? 'bg-green-50 text-green-700 border-green-200'
               : payment.status === 'in_production'
@@ -107,6 +112,18 @@ export default function BakeryPaymentHistory({ payments, loading, onOpenReservat
           </span>
           <ChevronRight className="h-4 w-4 shrink-0 text-gray-300" />
         </div>
-      </button>)}</div>}
+      </button>)}
+        {filtered.length > displayLimit && (
+          <div className="pt-4 pb-8 text-center">
+            <button
+              type="button"
+              onClick={() => setDisplayLimit((prev) => prev + 30)}
+              className="w-full py-3 px-5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold transition-colors shadow-2xs"
+            >
+              Show more
+            </button>
+          </div>
+        )}
+      </div>}
   </CustomScrollbar></div>;
 }

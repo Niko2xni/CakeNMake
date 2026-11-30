@@ -87,9 +87,15 @@ function ClientPage({ children, wide = false }) {
 export function AdminPageSkeleton({ children }) {
   return (
     <div className="flex min-h-full bg-pink-50">
-      <aside className="hidden w-[70px] shrink-0 border-r border-pink-100 bg-white p-4 md:flex md:flex-col md:items-center md:gap-6">
-        <Skeleton className="h-10 w-10 rounded-xl" />
-        {Array.from({ length: 7 }, (_, index) => <Skeleton key={index} className="h-9 w-9 rounded-xl" />)}
+      <aside className="hidden w-[240px] shrink-0 border-r border-pink-100 bg-white p-4 md:flex md:flex-col md:gap-4">
+        <div className="flex items-center gap-3 mb-2">
+          <Skeleton className="h-10 w-10 rounded-full shrink-0" />
+          <div className="space-y-1.5 flex-1">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-3 w-32" />
+          </div>
+        </div>
+        {Array.from({ length: 7 }, (_, index) => <Skeleton key={index} className="h-10 w-full rounded-xl" />)}
       </aside>
       <main className="min-w-0 flex-1 p-3 sm:p-4">
         <div className="flex h-[calc(100dvh-2rem)] min-h-[480px] flex-col overflow-hidden rounded-2xl border border-pink-100 bg-white shadow-xl">

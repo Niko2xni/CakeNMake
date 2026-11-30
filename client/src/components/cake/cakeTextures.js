@@ -289,7 +289,10 @@ export function buildGradientTexture(colorStops, width = 512, height = 512) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext ? canvas.getContext("2d") : null;
+  if (!ctx) {
+    return new THREE.CanvasTexture(canvas);
+  }
 
   // Sort color stops by position
   const sortedStops = [...colorStops].sort((a, b) => a.position - b.position);

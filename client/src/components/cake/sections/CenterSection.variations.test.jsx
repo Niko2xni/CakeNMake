@@ -703,6 +703,186 @@ describe('CenterSection Variations', () => {
     expect(survivingManualStrawberries.length + variationStrawberries.length).toBe(10);
     expect(resultingItems.some((it) => it.id === 'cherry-1')).toBe(true);
   });
+
+  it('removes existing placed center designs when 2D Piping Text is typed in', () => {
+    const onChange = vi.fn();
+    const onPlacedItemsChange = vi.fn();
+    const structure = { cakeFormat: 'standard', size: '8x6', layers: 1 };
+    const center = {
+      mode: 'text',
+      textCategory: 'piping',
+      text: { top: '', middle: '', bottom: '', font: 'script' },
+    };
+
+    const placedItems = [
+      // Right in the center (middle line z=0)
+      { id: 'dec-center', type: 'center-cherry-default', x: 0, z: 0 },
+      // Far at the bottom edge (should be safe from middle text)
+      { id: 'dec-far', type: 'center-cherry-default', x: 0, z: 2.8 },
+    ];
+
+    const onWarning = vi.fn();
+    render(
+      <CenterSection
+        center={center}
+        structure={structure}
+        onChange={onChange}
+        onPlacedItemsChange={onPlacedItemsChange}
+        placedItems={placedItems}
+        onWarning={onWarning}
+      />
+    );
+
+    const inputs = screen.getAllByRole('textbox');
+    // Middle line is the 2nd input
+    fireEvent.change(inputs[1], { target: { value: 'Happy Birthday' } });
+
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mode: 'text',
+        textCategory: 'piping',
+        text: expect.objectContaining({ middle: 'Happy Birthday' }),
+      })
+    );
+
+    expect(onPlacedItemsChange).toHaveBeenCalled();
+    const updater = onPlacedItemsChange.mock.calls[0][0];
+    const resulting = updater(placedItems);
+    const ids = resulting.map((it) => it.id);
+    expect(ids).not.toContain('dec-center');
+    expect(ids).toContain('dec-far');
+    expect(onWarning).toHaveBeenCalledWith(
+      expect.stringContaining('Overlapping center decorations were removed')
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(/Overlapping center decorations were removed/i);
+  });
+
+  it('limits text by space area rather than fixed 1/18 character count, stopping uppercase text in fewer characters', () => {
+    const onChange = vi.fn();
+    const structure = { cakeFormat: 'standard', size: '8x6', layers: 1 };
+    const center = {
+      mode: 'text',
+      textCategory: 'piping',
+      text: { top: '', middle: '', bottom: '', font: 'script' },
+    };
+
+    render(
+      <CenterSection
+        center={center}
+        structure={structure}
+        onChange={onChange}
+      />
+    );
+
+    const inputs = screen.getAllByRole('textbox');
+    // Top line has maxSpace = 18.
+    // 18 standard lowercase characters should be fully allowed (18 chars).
+    fireEvent.change(inputs[0], { target: { value: 'asdfasdfasdfasdfas' } });
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        text: expect.objectContaining({ top: 'asdfasdfasdfasdfas' }),
+      })
+    );
+
+    // 18 uppercase 'W' letters take ~2.65 space units each, exceeding 18 space units around 6-7 characters.
+    // It should clamp to around 6-7 characters, far below 18 characters.
+    fireEvent.change(inputs[0], { target: { value: 'WWWWWWWWWWWWWWWWWW' } });
+    const lastCall = onChange.mock.calls[onChange.mock.calls.length - 1][0];
+    const clampedTop = lastCall.text.top;
+    expect(clampedTop.length).toBeLessThanOrEqual(7);
+    expect(clampedTop.length).toBeGreaterThanOrEqual(6);
+    expect(clampedTop).toBe('WWWWWW');
+  });
+
+  it('clears colliding 2D piping text and shows a warning when a variation is selected', () => {
+    const onChange = vi.fn();
+    const onPlacedItemsChange = vi.fn();
+    const onWarning = vi.fn();
+    const structure = { cakeFormat: 'standard', size: '8x6', layers: 1 };
+    // Text across the middle line
+    const center = {
+      mode: 'variations',
+      text: { top: '', middle: 'Happy Birthday', bottom: '', font: 'script' },
+    };
+
+    render(
+      <CenterSection
+        center={center}
+        structure={structure}
+        onChange={onChange}
+        onPlacedItemsChange={onPlacedItemsChange}
+        placedItems={[]}
+        onWarning={onWarning}
+      />
+    );
+
+    // Select Variation 1 for Strawberry (singleCenter has item right at origin x=0, z=0)
+    const buttons1 = screen.getAllByRole('button', { name: '1' });
+    fireEvent.click(buttons1[0]);
+
+    expect(onPlacedItemsChange).toHaveBeenCalled();
+    const updater = onPlacedItemsChange.mock.calls[0][0];
+    const resulting = updater([]);
+
+    // The variation item is placed at origin
+    const centerItem = resulting.find((it) => Math.hypot(it.x, it.z) < 0.2);
+    expect(centerItem).toBeDefined();
+
+    // The colliding middle line of text is cleared
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: expect.objectContaining({ middle: '' }),
+      })
+    );
+
+    // Warning is triggered via callback and alert notice
+    expect(onWarning).toHaveBeenCalledWith(
+      expect.stringContaining('Piping Text')
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(/Piping Text/i);
+  });
+
+  it('prunes decorations at the edges and boundaries of the piping text space', () => {
+    const onChange = vi.fn();
+    const onPlacedItemsChange = vi.fn();
+    const structure = { cakeFormat: 'standard', size: '8x6', layers: 1 };
+    const center = {
+      mode: 'text',
+      textCategory: 'piping',
+      text: { top: '', middle: '', bottom: '', font: 'script' },
+    };
+
+    const placedItems = [
+      // Right edge of top line
+      { id: 'straw-edge', type: 'center-strawberry-default', x: 2.0, z: -1.12 },
+      // Above top line letters
+      { id: 'soccer-top', type: 'center-soccerball-default', x: 0, z: -1.5 },
+      // Safe item far below
+      { id: 'straw-safe', type: 'center-strawberry-default', x: 0, z: 2.8 },
+    ];
+
+    render(
+      <CenterSection
+        center={center}
+        structure={structure}
+        onChange={onChange}
+        onPlacedItemsChange={onPlacedItemsChange}
+        placedItems={placedItems}
+      />
+    );
+
+    const inputs = screen.getAllByRole('textbox');
+    // Type into top line
+    fireEvent.change(inputs[0], { target: { value: 'asdfasdfasdfasdfas' } });
+
+    expect(onPlacedItemsChange).toHaveBeenCalled();
+    const updater = onPlacedItemsChange.mock.calls[0][0];
+    const resulting = updater(placedItems);
+    const ids = resulting.map((it) => it.id);
+    expect(ids).not.toContain('straw-edge');
+    expect(ids).not.toContain('soccer-top');
+    expect(ids).toContain('straw-safe');
+  });
 });
 
 

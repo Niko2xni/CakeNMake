@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Search, ChevronRight, X, Calendar, Banknote, FileText, MessageCircle, User, Store, Truck, Clock, ShieldCheck, MapPin, Phone, Info, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Search, ChevronRight, X, Calendar, Banknote, FileText, MessageCircle, User, Store, Truck, Clock, ShieldCheck, MapPin, Phone, Info, AlertTriangle, CheckCircle2, Download } from 'lucide-react';
 import CustomScrollbar from '@/components/shared/CustomScrollbar';
 import { AdminRowsSkeleton } from '@/components/shared/PageLoadingSkeleton';
 import { safeExternalUrl } from '@/lib/safe-url';
+import { downloadInvoiceReceiptPdf, downloadBlackWhiteReceiptPdf } from '@/lib/invoiceReceiptPdf';
 import { useNavigate } from 'react-router-dom';
 import { chatApi } from '@/services/chat-api';
 import { bakeryApi } from '@/services/api';
@@ -43,6 +44,11 @@ function formatPeso(amount) {
 export default function BakeryReservations({ reservations, loading, selected, setSelected, onStatusChange, updatingStatus, statusError }) {
   const [activeTab, setActiveTab] = useState('all');
   const [search, setSearch] = useState('');
+  const [displayLimit, setDisplayLimit] = useState(30);
+
+  useEffect(() => {
+    setDisplayLimit(30);
+  }, [search, activeTab]);
   const navigate = useNavigate();
   const [openingChat, setOpeningChat] = useState(false);
   const [chatError, setChatError] = useState('');
@@ -146,7 +152,7 @@ export default function BakeryReservations({ reservations, loading, selected, se
                 key={tab.key}
                 aria-pressed={activeTab === tab.key}
                 onClick={() => setActiveTab(tab.key)}
-                className={`flex-shrink-0 text-sm px-3 py-2 font-medium border-b-2 transition-colors whitespace-nowrap ${
+                className={`flex-shrink-0 text-sm px-3.5 py-2.5 font-bold border-b-2 transition-colors whitespace-nowrap ${
                   activeTab === tab.key
                     ? 'border-pink-500 text-pink-600'
                     : 'border-transparent text-gray-500 hover:text-gray-700'
@@ -159,8 +165,8 @@ export default function BakeryReservations({ reservations, loading, selected, se
           </div>
         </div>
 
-        <div className="px-4 py-2 text-xs text-gray-500" role="status">{loading ? 'Loading orders…' : `${filtered.length} of ${reservations.length} reservations`}</div>
-        <CustomScrollbar className="flex-1" contentClassName="p-3">
+        <div className="px-4 py-2 text-xs font-semibold text-gray-500" role="status">{loading ? 'Loading orders…' : `${filtered.length} of ${reservations.length} reservations`}</div>
+        <CustomScrollbar className="flex-1" contentClassName="p-3 pb-36 sm:pb-44">
           {loading ? (
             <div role="status" aria-label="Loading reservations" className="p-1">
               <AdminRowsSkeleton count={6} avatar />
@@ -169,7 +175,7 @@ export default function BakeryReservations({ reservations, loading, selected, se
             <div className="text-center py-12 px-4"><Calendar className="mx-auto mb-3 h-8 w-8 text-pink-300" /><p className="text-sm font-semibold text-gray-700">No reservations found.</p><p className="mt-1 text-xs text-gray-500">{search || activeTab !== 'all' ? 'Try another search or clear your filters.' : 'Customer reservations will appear here.'}</p>{(search || activeTab !== 'all') && <button type="button" onClick={() => { setSearch(''); setActiveTab('all'); }} className="mt-3 rounded-lg border px-3 py-2 text-sm text-pink-600">Clear filters</button>}</div>
           ) : (
             <div className="space-y-2">
-              {filtered.map((r) => {
+              {filtered.slice(0, displayLimit).map((r) => {
                 const meta = STATUS_META[r.status] || STATUS_META.pending_payment;
                 return (
                   <button
@@ -187,13 +193,13 @@ export default function BakeryReservations({ reservations, loading, selected, se
                     </div>
 
                     <div className="flex-1 min-w-[120px]">
-                      <p className="text-sm font-semibold text-gray-900 truncate">
+                      <p className="text-sm sm:text-base font-bold text-gray-900 truncate">
                         {r.user?.displayName || r.user?.name || 'Unknown customer'}
                       </p>
-                      <p className="mt-1 truncate text-xs text-gray-600">{r.designName || 'Custom cake'} · #{String(r._id).slice(-8).toUpperCase()}</p>
-                      <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs text-gray-500">
+                      <p className="mt-1 truncate text-xs sm:text-sm text-gray-700 font-medium">{r.designName || 'Custom cake'} · #{String(r._id).slice(-8).toUpperCase()}</p>
+                      <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs text-gray-600 font-medium">
                         {r.fulfillment?.type && (
-                          <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                          <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-xs font-bold px-2 py-0.5 ${
                             r.fulfillment.type === 'delivery'
                               ? 'bg-amber-50 text-amber-700 border border-amber-200'
                               : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
@@ -232,7 +238,7 @@ export default function BakeryReservations({ reservations, loading, selected, se
                       </div>
                     </div>
 
-                    <span className={`text-[11px] font-medium px-2.5 py-1 rounded-full border flex-shrink-0 ${meta.color}`}>
+                    <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border flex-shrink-0 ${meta.color}`}>
                       {meta.label}
                     </span>
 
@@ -240,19 +246,30 @@ export default function BakeryReservations({ reservations, loading, selected, se
                   </button>
                 );
               })}
+              {filtered.length > displayLimit && (
+                <div className="pt-4 pb-8 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setDisplayLimit((prev) => prev + 30)}
+                    className="w-full py-3 px-5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold transition-colors shadow-2xs"
+                  >
+                    Show more
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </CustomScrollbar>
       </div>
 
       {/* Detail panel - streamlined modern layout */}
-      <div className={`cn-reservation-detail flex-shrink-0 h-full sticky top-0 self-start overflow-hidden ${selected ? 'is-open w-[22rem] lg:w-[26rem] ml-4' : 'w-0 ml-0'}`}>
+      <div className={`cn-reservation-detail flex-shrink-0 h-full sticky top-0 self-start overflow-hidden ${selected ? 'is-open w-[24rem] lg:w-[28rem] ml-4' : 'w-0 ml-0'}`}>
         {selected && (
           <div className="w-full h-full flex flex-col bg-white rounded-2xl border border-pink-100 shadow-xl overflow-hidden">
             <div className="flex-shrink-0 flex items-center justify-between px-4 py-3 border-b border-pink-100 bg-pink-50/20">
-              <h2 className="font-semibold text-gray-900 text-sm">Reservation Details</h2>
+              <h2 className="font-bold text-gray-900 text-sm sm:text-base">Reservation Details</h2>
               <div className="flex items-center gap-2">
-                <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${STATUS_META[selected.status]?.color || STATUS_META.pending_payment.color}`}>
+                <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${STATUS_META[selected.status]?.color || STATUS_META.pending_payment.color}`}>
                   {STATUS_META[selected.status]?.label || selected.status}
                 </span>
                 <button
@@ -272,11 +289,11 @@ export default function BakeryReservations({ reservations, loading, selected, se
                   {(selected.user?.displayName || selected.user?.name || 'U').charAt(0).toUpperCase()}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-gray-900 text-xs truncate">
+                  <p className="font-bold text-gray-900 text-xs sm:text-sm truncate">
                     {selected.user?.displayName || selected.user?.name || 'Unknown customer'}
                   </p>
-                  <p className="text-[11px] text-gray-500 truncate">{selected.user?.email}</p>
-                  <p className="text-[11px] font-medium text-pink-600 truncate mt-0.5">
+                  <p className="text-xs text-gray-500 truncate">{selected.user?.email}</p>
+                  <p className="text-xs font-semibold text-pink-700 truncate mt-0.5">
                     {selected.designName || 'Custom cake'} <span className="text-gray-400 font-normal">· #{String(selected._id).slice(-8).toUpperCase()}</span>
                   </p>
                 </div>
@@ -289,7 +306,7 @@ export default function BakeryReservations({ reservations, loading, selected, se
                   onClick={openChat}
                   disabled={openingChat}
                   aria-label="Open chat with customer"
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-pink-200 bg-pink-50/70 hover:bg-pink-100 px-2 py-2 text-xs font-semibold text-pink-700 transition-colors"
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-pink-200 bg-pink-50/70 hover:bg-pink-100 px-2.5 py-2 text-xs font-semibold text-pink-700 transition-colors"
                 >
                   <MessageCircle className="w-3.5 h-3.5 text-pink-600 shrink-0" />
                   <span className="truncate">Chat with customer</span>
@@ -299,7 +316,7 @@ export default function BakeryReservations({ reservations, loading, selected, se
                   <button
                     type="button"
                     onClick={openBlueprint}
-                    className="flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 px-2 py-2 text-xs font-semibold text-gray-700 transition-colors shadow-2xs"
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 px-2.5 py-2 text-xs font-semibold text-gray-700 transition-colors shadow-2xs"
                   >
                     <FileText className="w-3.5 h-3.5 text-pink-600 shrink-0" />
                     <span className="truncate">View blueprint PDF</span>
@@ -320,6 +337,27 @@ export default function BakeryReservations({ reservations, loading, selected, se
                     <span className="truncate">Blueprint not ready yet</span>
                   </div>
                 )}
+
+                <div className="col-span-2 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => downloadInvoiceReceiptPdf(selected, { role: 'bakery' })}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-pink-200 bg-pink-50/60 hover:bg-pink-100 text-pink-800 px-2.5 py-2 text-xs font-semibold transition-colors shadow-2xs cursor-pointer"
+                    title="Download Official Invoice (PDF)"
+                  >
+                    <Download className="w-3.5 h-3.5 text-pink-600 shrink-0" />
+                    <span className="truncate">Invoice (PDF)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadBlackWhiteReceiptPdf(selected, { role: 'bakery' })}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-gray-300 bg-gray-50 hover:bg-gray-100 text-gray-800 px-2.5 py-2 text-xs font-semibold transition-colors shadow-2xs cursor-pointer"
+                    title="Download Official Black & White POS Register Receipt (PDF)"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-gray-700 shrink-0" />
+                    <span className="truncate">B&W Receipt</span>
+                  </button>
+                </div>
               </div>
               {blueprintError && <p role="alert" className="text-xs text-red-700">{blueprintError}</p>}
               {chatError && <p role="alert" className="text-xs text-red-700">{chatError}</p>}
@@ -391,7 +429,7 @@ export default function BakeryReservations({ reservations, loading, selected, se
                     <ShieldCheck className="w-3.5 h-3.5 text-pink-600 shrink-0" />
                     <span>Payment Summary</span>
                   </span>
-                  <span className="font-bold text-gray-900 text-sm">Total: {formatPeso(selected.totalPrice)}</span>
+                  <span className="font-bold text-gray-900 text-sm sm:text-base">Total: {formatPeso(selected.totalPrice)}</span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-xs">

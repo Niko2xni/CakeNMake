@@ -137,12 +137,12 @@ textarea {
   position: fixed;
   z-index: 50;
   inset: 0 auto 0 0;
-  width: 70px;
+  width: 240px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding: 1rem 0;
-  border-right: 1px solid rgb(252 231 243);
+  padding: 1.25rem 0.875rem;
+  box-shadow: 2px 0 12px 0 rgba(0, 0, 0, 0.04);
+  border-right: 1px solid rgb(243 244 246);
   background: white;
 }
 
@@ -153,7 +153,7 @@ textarea {
 }
 
 .cn-bakery-content {
-  margin-left: 70px;
+  margin-left: 240px;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
@@ -170,10 +170,11 @@ textarea {
   }
 
   .cn-bakery-content {
-    height: 100dvh !important;
+    height: calc(100dvh - 68px - env(safe-area-inset-bottom)) !important;
+    max-height: calc(100dvh - 68px - env(safe-area-inset-bottom)) !important;
     min-height: 0;
     margin-left: 0 !important;
-    padding: 8px 8px calc(78px + env(safe-area-inset-bottom)) !important;
+    padding: 12px 12px 24px !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
     -webkit-overflow-scrolling: touch;
@@ -218,13 +219,14 @@ textarea {
     bottom: 0;
     left: 0;
     min-height: 68px;
+    height: calc(68px + env(safe-area-inset-bottom));
+    box-sizing: border-box;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
-    border-top: 1px solid rgb(252 231 243);
-    background: rgba(255, 255, 255, 0.97);
-    box-shadow: 0 -10px 30px rgba(80, 30, 50, 0.08);
-    backdrop-filter: blur(16px);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    background: #831843;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.18);
   }
 
   .cn-bakery-mobile-nav > :is(a, button) {
@@ -236,9 +238,15 @@ textarea {
     justify-content: center;
     gap: 3px;
     border-radius: 12px;
-    color: rgb(156 163 175);
-    font-size: 9px;
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 10px;
     font-weight: 600;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .cn-bakery-mobile-nav > :is(a, button):hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.08);
   }
 
   .cn-bakery-mobile-nav svg {
@@ -247,8 +255,13 @@ textarea {
   }
 
   .cn-bakery-mobile-nav > .is-active {
-    background: rgb(253 242 248);
-    color: rgb(219 39 119);
+    color: #ffffff !important;
+    background: rgba(255, 255, 255, 0.22) !important;
+    font-weight: 700;
+  }
+
+  .cn-bakery-mobile-nav > .is-active svg {
+    color: #ffffff !important;
   }
 
   .cn-bakery-more-backdrop {
@@ -267,8 +280,9 @@ textarea {
     padding: 18px;
     overflow-y: auto;
     border-radius: 22px;
-    background: white;
-    box-shadow: 0 24px 70px rgba(48, 20, 35, 0.24);
+    background: #831843;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
   }
 
   .cn-bakery-more-sheet header {
@@ -283,22 +297,33 @@ textarea {
     display: block;
   }
 
+  .cn-bakery-more-sheet header strong {
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
   .cn-bakery-more-sheet header span {
     margin-top: 2px;
-    color: rgb(107 114 128);
+    color: rgba(255, 255, 255, 0.72);
     font-size: 12px;
   }
 
   .cn-bakery-more-sheet header button,
   .cn-bakery-chat-back {
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     border-radius: 999px;
-    color: rgb(107 114 128);
-    background: rgb(253 242 248);
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.12);
+    transition: background-color 0.15s ease;
+  }
+
+  .cn-bakery-more-sheet header button:hover {
+    background: rgba(255, 255, 255, 0.22);
   }
 
   .cn-bakery-more-sheet header svg,
@@ -314,22 +339,30 @@ textarea {
   }
 
   .cn-bakery-more-grid a {
-    min-height: 72px;
+    min-height: 68px;
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 12px;
-    border: 1px solid rgb(252 231 243);
+    padding: 12px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 14px;
-    color: rgb(75 85 99);
+    color: rgba(255, 255, 255, 0.85);
+    background: rgba(255, 255, 255, 0.08);
     font-size: 13px;
     font-weight: 600;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .cn-bakery-more-grid a:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
   }
 
   .cn-bakery-more-grid a.is-active {
-    border-color: rgb(249 168 212);
-    background: rgb(253 242 248);
-    color: rgb(219 39 119);
+    border-color: rgba(255, 255, 255, 0.35);
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+    font-weight: 700;
   }
 
   .cn-bakery-more-grid svg,
@@ -345,12 +378,19 @@ textarea {
     align-items: center;
     justify-content: center;
     gap: 9px;
-    margin-top: 12px;
+    margin-top: 14px;
     border-radius: 13px;
-    color: rgb(107 114 128);
-    background: rgb(249 250 251);
+    color: rgba(255, 255, 255, 0.85);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
     font-size: 13px;
     font-weight: 600;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .cn-bakery-mobile-logout:hover {
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
   }
 
   .cn-bakery-reservations {
@@ -656,16 +696,16 @@ textarea {
 }
 
 /* Orders: keep the list easy to scan and reserve emphasis for selected rows. */
-.cn-bakery-orders .cn-order-summary > div { border-color: #f1e7ec; background: #fffafd; }
-.cn-bakery-orders .cn-order-summary > div > svg { box-sizing: content-box; padding: 10px; border-radius: 12px; background: #fce7f3; }
-.cn-bakery-orders .cn-order-summary > div p:last-child { font-size: 1.25rem; line-height: 1.5; }
+.cn-bakery-orders .cn-order-summary > div { border: none; background: transparent; padding: 0; }
+.cn-bakery-orders .cn-order-summary > div > svg { box-sizing: content-box; }
+.cn-bakery-orders .cn-order-summary > div p:last-child { font-size: 1.85rem; line-height: 1.25; font-weight: 800; }
 .cn-bakery-reservations input { height: 44px; border-radius: 12px; background: #f9fafb; border-color: #e5e7eb; padding-right: 40px; }
 .cn-bakery-reservations button:focus-visible { outline: 2px solid #ec4899; outline-offset: 2px; }
 .cn-reservation-detail > div { box-shadow: none; border-radius: 16px; }
 .cn-reservation-detail form { background: #fff7fb; padding: 16px; }
 .cn-reservation-detail form input, .cn-reservation-detail form select, .cn-reservation-detail form button { min-height: 44px; }
 @media (min-width: 768px) {
-  .cn-bakery-orders { max-width: 1600px; margin-inline: auto; }
+  .cn-bakery-orders { width: 100%; }
   .cn-reservation-detail.is-open { margin: 12px 12px 12px 0; }
 }
 @media (max-width: 767px) {
@@ -678,4 +718,23 @@ textarea {
 
 @media (max-width: 767px) {
   .cn-reservation-detail button { min-height: 44px; }
+}
+
+
+/* Clean, familiar standard system font for all Bakery Frontends */
+.cn-bakery-shell,
+.cn-bakery-nav,
+.cn-bakery-mobile-nav,
+.cn-bakery-more-backdrop {
+  --font-heading: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+}
+
+.cn-bakery-shell *,
+.cn-bakery-nav *,
+.cn-bakery-mobile-nav *,
+.cn-bakery-more-backdrop * {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
 }

@@ -96,6 +96,27 @@ describe('Center Item Tab Auto-Switching and Calibrated Hitboxes', () => {
         })
       );
     });
+
+    it('switches to piping text mode when center-piping-text is selected from the 3D render', () => {
+      const onChange = vi.fn();
+
+      render(
+        <CenterSection
+          center={{ mode: 'decorations' }}
+          structure={{ shape: 'round', size: '6', cakeFormat: 'standard' }}
+          onChange={onChange}
+          placedItems={[]}
+          selectedItemId="center-piping-text"
+        />
+      );
+
+      expect(onChange).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mode: 'text',
+          textCategory: 'piping',
+        })
+      );
+    });
   });
 
   describe('Calibrated hitboxes fitting item sizes', () => {

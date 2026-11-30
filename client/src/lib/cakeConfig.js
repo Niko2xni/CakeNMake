@@ -430,9 +430,8 @@ export const SIZE_OPTIONS_CUSTOM = [
 //      `metallic` for how the picker itself still shows something distinct).
 //      All six are also tagged `isPattern: true` (Red-White Gradient
 //      included, despite being `implemented: true`) so SugarColorSection.jsx
-//      can hide just this group for a context that only wants flat colors
-//      — Surface Treatment's Glaze does this via `excludePatternColors`,
-//      leaving it with the 12 flat colors from groups 2-3 only.
+//      can optionally hide just this group for contexts that only want flat colors
+//      via `excludePatternColors`. Surface Treatment, Filling, and Finish support them.
 export const SUGAR_COLORS = [
   // Flavor-mirror — tagged isFlavorMirror so SugarColorSection.jsx can
   // exclude them from Pick Color's own palette (picking "Pick Color →
@@ -456,6 +455,12 @@ export const SUGAR_COLORS = [
   // Designer palette (formerly FROSTING_COLOR_PALETTE)
   { id: 'ivory', label: 'Ivory', hex: '#F4EEE1', price: 50, implemented: true },
   { id: 'blush', label: 'Blush', hex: '#E8C4C4', price: 50, implemented: true },
+  { id: 'yellow', label: 'Yellow', hex: '#FFD93D', price: 50, implemented: true },
+  { id: 'redVelvet', label: 'Red Velvet', hex: '#8B1E2B', price: 50, implemented: true },
+  { id: 'green', label: 'Green', hex: '#4CAF50', price: 50, implemented: true },
+  { id: 'blue', label: 'Blue', hex: '#2563EB', price: 50, implemented: true },
+  { id: 'skyBlue', label: 'Sky Blue', hex: '#7ECEF4', price: 50, implemented: true },
+  { id: 'orange', label: 'Orange', hex: '#FF8C42', price: 50, implemented: true },
   { id: 'sage', label: 'Sage', hex: '#A8B79A', price: 50, implemented: true },
   { id: 'navy', label: 'Navy', hex: '#2C3E5C', price: 60, implemented: true },
   { id: 'terracotta', label: 'Terracotta', hex: '#C1694F', price: 60, implemented: true },
@@ -1304,6 +1309,177 @@ export function pruneItemsCollidingWithVariation(
 
   if (removedIndices.size === 0) return survivingItems;
   return survivingItems.filter((_, idx) => !removedIndices.has(idx));
+}
+
+/**
+ * Relative glyph space units calibrated against average lowercase character advance widths.
+ * A value of 1.0 represents the space taken by a standard lowercase letter (like 'a', 'b', 'o', 'r').
+ */
+export const PACIFICO_GLYPH_SPACE = {
+  '0': 1.18, '1': 0.82, '2': 1.22, '3': 1.13, '4': 1.26, '5': 1.13, '6': 1.18, '7': 1.08, '8': 1.12, '9': 1.18,
+  'a': 1.02, 'b': 1.03, 'c': 0.80, 'd': 1.12, 'e': 0.86, 'f': 0.81, 'g': 1.04, 'h': 1.09, 'i': 0.54, 'j': 0.55,
+  'k': 1.14, 'l': 0.71, 'm': 1.62, 'n': 1.08, 'o': 0.98, 'p': 1.05, 'q': 1.09, 'r': 0.99, 's': 0.93, 't': 0.86,
+  'u': 1.01, 'v': 0.98, 'w': 1.53, 'x': 1.15, 'y': 1.04, 'z': 0.97,
+  'A': 1.71, 'B': 1.80, 'C': 1.49, 'D': 1.82, 'E': 1.49, 'F': 1.55, 'G': 1.77, 'H': 1.90, 'I': 1.08, 'J': 1.62,
+  'K': 2.04, 'L': 1.47, 'M': 2.68, 'N': 1.93, 'O': 1.78, 'P': 1.75, 'Q': 1.78, 'R': 1.92, 'S': 1.51, 'T': 1.52,
+  'U': 1.94, 'V': 1.66, 'W': 2.65, 'X': 1.55, 'Y': 1.85, 'Z': 1.57,
+  ' ': 0.58, '!': 0.74, '?': 1.04, '.': 0.56, ',': 0.56, '-': 0.88, "'": 0.63, ':': 0.56, ';': 0.56,
+};
+
+export const PATRICK_HAND_GLYPH_SPACE = {
+  '0': 1.12, '1': 0.90, '2': 1.16, '3': 1.12, '4': 0.93, '5': 1.05, '6': 0.99, '7': 1.23, '8': 1.08, '9': 0.91,
+  'a': 0.98, 'b': 1.03, 'c': 0.97, 'd': 0.97, 'e': 0.99, 'f': 0.89, 'g': 1.11, 'h': 1.05, 'i': 0.56, 'j': 0.58,
+  'k': 1.03, 'l': 0.66, 'm': 1.69, 'n': 1.13, 'o': 1.00, 'p': 1.07, 'q': 1.15, 'r': 0.96, 's': 0.96, 't': 0.86,
+  'u': 1.00, 'v': 1.00, 'w': 1.15, 'x': 1.12, 'y': 1.05, 'z': 1.07,
+  'A': 1.21, 'B': 1.26, 'C': 1.36, 'D': 1.18, 'E': 1.10, 'F': 0.93, 'G': 1.19, 'H': 1.16, 'I': 0.58, 'J': 0.92,
+  'K': 1.30, 'L': 0.93, 'M': 1.48, 'N': 1.32, 'O': 1.38, 'P': 1.20, 'Q': 1.63, 'R': 1.13, 'S': 1.14, 'T': 1.16,
+  'U': 1.37, 'V': 1.40, 'W': 1.53, 'X': 1.50, 'Y': 1.10, 'Z': 1.26,
+  ' ': 0.57, '!': 0.61, '?': 0.92, '.': 0.53, ',': 0.50, '-': 1.01, "'": 0.41, ':': 0.58, ';': 0.58,
+};
+
+/**
+ * Returns the space units occupied by a single character.
+ */
+export function getCharSpaceUnits(char, font = 'script') {
+  const table = font === 'handwritten' ? PATRICK_HAND_GLYPH_SPACE : PACIFICO_GLYPH_SPACE;
+  if (table[char] !== undefined) {
+    return table[char];
+  }
+  if (char >= 'A' && char <= 'Z') return font === 'handwritten' ? 1.30 : 1.80;
+  if (char >= '0' && char <= '9') return 1.15;
+  if (char === ' ') return 0.58;
+  return 1.0;
+}
+
+/**
+ * Calculates total space units taken by a string based on character width area.
+ */
+export function getTextSpaceUnits(text = '', font = 'script') {
+  if (!text) return 0;
+  let total = 0;
+  for (const ch of text) {
+    total += getCharSpaceUnits(ch, font);
+  }
+  return total;
+}
+
+/**
+ * Clamps a text string so that its cumulative space area does not exceed maxSpace.
+ * The basis is the space area taken by standard lowercase characters.
+ */
+export function clampTextToSpaceLimit(text = '', maxSpace = 18, font = 'script') {
+  if (!text) return '';
+  let str = '';
+  for (const ch of text) {
+    if (getTextSpaceUnits(str + ch, font) <= maxSpace + 0.001) {
+      str += ch;
+    } else {
+      break;
+    }
+  }
+  return str;
+}
+
+/**
+ * Computes 2D collision bounding boxes for active 2D piping inscription text slots.
+ */
+export function computeActiveTextBounds(textConfig = {}, topRadius = 4, decorPadding = 0.18) {
+  const spacingRatio = typeof textConfig.spacing === 'number' ? textConfig.spacing : 0.28;
+  const activeTextSlots = [];
+
+  const topStr = (textConfig.top || '').trim();
+  const middleStr = (textConfig.middle !== undefined ? textConfig.middle : (textConfig.value || '')).trim();
+  const bottomStr = (textConfig.bottom || '').trim();
+
+  if (topStr || middleStr || bottomStr) {
+    if (topStr) activeTextSlots.push({ slot: 'top', line: topStr, zRatio: -spacingRatio });
+    if (middleStr) activeTextSlots.push({ slot: 'middle', line: middleStr, zRatio: 0.00 });
+    if (bottomStr) activeTextSlots.push({ slot: 'bottom', line: bottomStr, zRatio: spacingRatio });
+  } else if (typeof textConfig.text === 'string' && textConfig.text.trim()) {
+    const lines = textConfig.text.split('\n').map((l) => l.trim()).filter(Boolean);
+    if (lines.length === 1) {
+      activeTextSlots.push({ slot: 'middle', line: lines[0], zRatio: 0.00 });
+    } else if (lines.length === 2) {
+      activeTextSlots.push({ slot: 'top', line: lines[0], zRatio: -spacingRatio * 0.65 });
+      activeTextSlots.push({ slot: 'bottom', line: lines[1], zRatio: spacingRatio * 0.65 });
+    } else if (lines.length >= 3) {
+      activeTextSlots.push({ slot: 'top', line: lines[0], zRatio: -spacingRatio });
+      activeTextSlots.push({ slot: 'middle', line: lines[1], zRatio: 0.00 });
+      activeTextSlots.push({ slot: 'bottom', line: lines[2], zRatio: spacingRatio });
+    }
+  }
+
+  if (activeTextSlots.length === 0) return [];
+
+  const font = textConfig.font || 'script';
+  // Precise physical width per space unit calibrated to Three.js TextGeometry:
+  // Pacifico: 0.228, Patrick Hand: 0.218
+  const fontUnitScale = font === 'handwritten' ? 0.22 : 0.23;
+
+  // In Three.js TextGeometry rotated -90 deg on X axis:
+  // Ascenders and capital letters reach upwards to (zAnchor - 0.48),
+  // and descenders reach downwards to (zAnchor + 0.24).
+  const topReach = font === 'handwritten' ? 0.44 : 0.48;
+  const bottomReach = font === 'handwritten' ? 0.20 : 0.24;
+  const pad = typeof decorPadding === 'number' ? decorPadding : 0.18;
+
+  return activeTextSlots.map((slot) => {
+    const spaceUnits = getTextSpaceUnits(slot.line, font);
+    const w = Math.max(0.8, spaceUnits * fontUnitScale);
+    const zAnchor = slot.zRatio * topRadius;
+    return {
+      slot: slot.slot,
+      minX: -w / 2 - pad,
+      maxX: +w / 2 + pad,
+      minZ: zAnchor - topReach - pad,
+      maxZ: zAnchor + bottomReach + pad,
+    };
+  });
+}
+
+/**
+ * Checks if a candidate item footprint collides with any active Center 2D Piping Text bounding boxes.
+ */
+export function isFootprintCollidingWithText(footprint, textBounds) {
+  if (!footprint || !textBounds || textBounds.length === 0) return false;
+  for (const b of textBounds) {
+    const w = b.maxX - b.minX;
+    const h = b.maxZ - b.minZ;
+    if (w <= 0 || h <= 0) continue;
+    const textBoxFp = {
+      type: 'obb',
+      x: (b.minX + b.maxX) * 0.5,
+      z: (b.minZ + b.maxZ) * 0.5,
+      halfLength: w * 0.5,
+      halfWidth: h * 0.5,
+      angle: 0,
+    };
+    if (doFootprintsClash(footprint, textBoxFp, 0.02)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Prunes existing placed center items (decorations and text) that collide with 2D piping text.
+ */
+export function pruneItemsCollidingWithText(
+  placedItems = [],
+  textConfig = {},
+  structure = {},
+  topRadius = 4
+) {
+  if (!Array.isArray(placedItems) || placedItems.length === 0) return [];
+  const textBounds = computeActiveTextBounds(textConfig, topRadius);
+  if (!textBounds || textBounds.length === 0) return placedItems;
+
+  const centerDecorScale = getCenterDecorScaleForStructure(structure);
+  return placedItems.filter((item) => {
+    if (!item) return false;
+    const fp = getItemFootprint(item, centerDecorScale);
+    return !isFootprintCollidingWithText(fp, textBounds);
+  });
 }
 
 export const CENTER_PLACEABLE_DESIGNS = [

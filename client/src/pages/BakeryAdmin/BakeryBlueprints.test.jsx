@@ -138,4 +138,34 @@ describe('BakeryBlueprints', () => {
     expect(screen.queryByText('Nikolai Ng')).not.toBeInTheDocument();
     expect(screen.queryByText('Edrian Paul Dariguez')).not.toBeInTheDocument();
   });
+  it('limits display to 30 records and loads more when "Show more" is clicked', async () => {
+    const manyRecords = Array.from({ length: 45 }, (_, i) => ({
+      id: 'bp-' + (i + 1),
+      customerName: 'Customer ' + (i + 1),
+      designName: 'Cake Design ' + (i + 1),
+      deliveryDate: '2026-11-02T00:00:00.000Z',
+      totalMinor: 100000,
+      currency: 'PHP',
+      status: 'ready',
+    }));
+    bakeryApi.getBlueprints.mockResolvedValueOnce(manyRecords);
+
+    render(<BakeryBlueprints />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Customer 1')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('Customer 30')).toBeInTheDocument();
+    expect(screen.queryByText('Customer 31')).not.toBeInTheDocument();
+
+    const showMoreBtn = screen.getByRole('button', { name: 'Show more' });
+    expect(showMoreBtn).toBeInTheDocument();
+
+    fireEvent.click(showMoreBtn);
+
+    expect(screen.getByText('Customer 31')).toBeInTheDocument();
+    expect(screen.getByText('Customer 45')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
+  });
 });

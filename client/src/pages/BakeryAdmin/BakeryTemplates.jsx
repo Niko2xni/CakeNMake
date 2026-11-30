@@ -258,14 +258,14 @@ export default function BakeryTemplates() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16 px-4 pt-2">
+    <div className="space-y-6 w-full pb-36 sm:pb-44 px-2 sm:px-4 pt-2">
       {/* Top Banner & Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-gradient-to-r from-pink-500/10 via-rose-50 to-orange-50/20 p-6 rounded-2xl border border-pink-100 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6 bg-white p-8 rounded-2xl border border-gray-100 shadow-xs">
         <div>
           <div className="flex items-center gap-2 text-pink-600 font-bold text-xs uppercase tracking-wider mb-1">
             <LayoutTemplate className="w-4 h-4" /> Bakery Template Studio
           </div>
-          <h1 className="text-2xl font-bold text-gray-900 font-heading">Template & Section Maker</h1>
+          <h1 className="text-3xl font-bold text-gray-900 tracking-tight font-heading">Template & Section Maker</h1>
           <p className="text-sm text-gray-600 mt-1 max-w-2xl">
             Design custom cake templates in the 3D designer with 8 automated camera screenshot angles, manage client catalog sections, and organize display order.
           </p>
@@ -274,13 +274,13 @@ export default function BakeryTemplates() {
           <button
             type="button"
             onClick={() => setSectionModal({ open: true, mode: 'create', section: null, name: '' })}
-            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-pink-200 bg-white hover:bg-pink-50/50 text-gray-700 text-xs font-bold transition-all shadow-xs"
+            className="flex items-center gap-2 px-5 py-3 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold transition-all shadow-xs"
           >
             <FolderPlus className="w-4 h-4 text-pink-500" /> Add Section
           </button>
           <Link
             to="/bakery/designer"
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-pink-500 hover:bg-pink-600 text-white text-xs font-bold transition-all shadow-md shadow-pink-500/25 hover:shadow-lg hover:shadow-pink-500/30 active:scale-98"
+            className="flex items-center gap-2.5 px-6 py-3 rounded-xl bg-pink-500 hover:bg-pink-600 text-white text-sm font-semibold transition-all shadow-xs hover:shadow-sm active:scale-98"
           >
             <Sparkles className="w-4 h-4" /> Design New Template <ArrowRight className="w-4 h-4" />
           </Link>

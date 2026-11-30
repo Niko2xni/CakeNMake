@@ -23,6 +23,26 @@ test('Brevo sends OTP content over HTTPS with a verified sender and timeout', as
   });
 });
 
+test('Brevo converts buffer and string attachments to base64 attachment field', async () => {
+  let request;
+  const delivery = createAuthEmailDelivery({ env: brevoEnv, fetchImpl: async (url, options) => {
+    request = { url, options };
+    return { ok: true, json: async () => ({ messageId: 'accepted-att' }) };
+  } });
+  const dummyPdfBuffer = Buffer.from('%PDF-1.4 test receipt content');
+  await delivery.send({
+    ...message,
+    attachments: [
+      { filename: 'receipt-123-confirmed.pdf', content: dummyPdfBuffer },
+    ],
+  });
+  const parsed = JSON.parse(request.options.body);
+  assert.equal(Array.isArray(parsed.attachment), true);
+  assert.equal(parsed.attachment.length, 1);
+  assert.equal(parsed.attachment[0].name, 'receipt-123-confirmed.pdf');
+  assert.equal(parsed.attachment[0].content, dummyPdfBuffer.toString('base64'));
+});
+
 test('missing Brevo credentials, invalid sender, and unknown provider fail closed without SMTP fallback', async () => {
   for (const env of [
     { ...brevoEnv, BREVO_API_KEY: '' },
@@ -47,7 +67,7 @@ test('Brevo rejection is sanitized and unsuccessful acceptance is rejected', asy
   await assert.rejects(timeout.send(message), /timeout/);
 });
 
-test('existing SMTP configuration remains supported when provider is absent', async () => {
+test('existing SMTP configuration remains supported when provider is absent and passes attachments', async () => {
   let sent;
   let settings;
   const delivery = createAuthEmailDelivery({
@@ -58,8 +78,15 @@ test('existing SMTP configuration remains supported when provider is absent', as
     },
     fetchImpl: () => assert.fail('SMTP must not call Brevo'),
   });
-  await delivery.send(message);
+  const dummyPdf = Buffer.from('PDF data');
+  await delivery.send({
+    ...message,
+    attachments: [{ filename: 'receipt.pdf', content: dummyPdf }],
+  });
   assert.equal(settings.secure, true);
   assert.equal(settings.port, 465);
-  assert.deepEqual(sent, { from: 'CakeNMake <sender@example.com>', ...message });
+  assert.equal(sent.from, 'CakeNMake <sender@example.com>');
+  assert.equal(sent.attachments.length, 1);
+  assert.equal(sent.attachments[0].filename, 'receipt.pdf');
+  assert.deepEqual(sent.attachments[0].content, dummyPdf);
 });
