@@ -6,6 +6,7 @@ const accountRoutes = require('./routes/accountRoutes');
 const conversationRoutes = require('./routes/conversationRoutes');
 const cakeAiRoutes = require('./routes/cakeAi.routes');
 const { corsOptions } = require('./config/origins');
+const { apiRateLimiter, strictPublicRateLimiter } = require('./middleware/rateLimiters');
 
 const app = express();
 
@@ -16,8 +17,9 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 app.use(cors(corsOptions));
+app.use('/api', apiRateLimiter);
 app.use('/api/media', require('./routes/mediaRoutes'));
-app.use('/api/blueprint-submissions', require('./routes/blueprintSubmissionRoutes'));
+app.use('/api/blueprint-submissions', strictPublicRateLimiter, require('./routes/blueprintSubmissionRoutes'));
 app.use('/api/cake-ai', express.json({ limit: '650kb' }));
 app.use(express.json({ limit: '25mb' }));
 
@@ -27,7 +29,7 @@ app.get("/", (req, res) => {
 
 // Design routes
 app.use("/api/designs", designRoutes);
-app.use("/api/auth", authRoutes);
+app.use("/api/auth", strictPublicRateLimiter, authRoutes);
 app.use('/api/account', accountRoutes);
 app.use('/api/conversations', conversationRoutes);
 app.use('/api/moderation', require('./routes/moderationRoutes'));
