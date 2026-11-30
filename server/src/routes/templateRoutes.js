@@ -1,10 +1,14 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const router = express.Router();
 const Template = require('../models/Template');
 const TemplateSection = require('../models/TemplateSection');
 const authenticate = require('../middleware/authenticate');
 const { loadAppUser, requireRole } = require('../middleware/authorize');
 const { createTemplateUploadSignature } = require('../config/cloudinary');
+
+const isValidObjectIdString = (value) =>
+  typeof value === 'string' && mongoose.isValidObjectId(value);
 
 let ensureDefaultSectionsPromise = null;
 
@@ -207,8 +211,8 @@ router.delete('/sections/:id', authenticate, loadAppUser, requireRole('bakery_st
 router.post('/sections/reorder', authenticate, loadAppUser, requireRole('bakery_staff', 'bakery_admin', 'platform_admin'), async (req, res) => {
   try {
     const { orderedIds } = req.body;
-    if (!Array.isArray(orderedIds)) {
-      return res.status(400).json({ message: 'orderedIds array is required' });
+    if (!Array.isArray(orderedIds) || !orderedIds.every(isValidObjectIdString)) {
+      return res.status(400).json({ message: 'orderedIds must be an array of valid section IDs' });
     }
 
     const updates = orderedIds.map((id, index) =>
@@ -442,13 +446,17 @@ router.post('/', authenticate, loadAppUser, requireRole('bakery_staff', 'bakery_
     }
 
     let targetSectionId = sectionId;
-    if (!targetSectionId) {
+    if (targetSectionId) {
+      if (!isValidObjectIdString(targetSectionId)) {
+        return res.status(400).json({ message: 'Invalid sectionId' });
+      }
+    } else {
       await ensureDefaultSections();
       const firstSection = await TemplateSection.findOne().sort({ order: 1 });
       targetSectionId = firstSection?._id;
     }
 
-    const maxOrderTemplate = await Template.findOne({ sectionId: targetSectionId }).sort({ order: -1 });
+    const maxOrderTemplate = await Template.findOne({ sectionId: { $eq: targetSectionId } }).sort({ order: -1 });
     const nextOrder = maxOrderTemplate ? maxOrderTemplate.order + 1 : 0;
 
     const cleanViews = sanitizeViews(views);
@@ -599,8 +607,11 @@ router.delete('/:id', authenticate, loadAppUser, requireRole('bakery_staff', 'ba
 router.post('/reorder', authenticate, loadAppUser, requireRole('bakery_staff', 'bakery_admin', 'platform_admin'), async (req, res) => {
   try {
     const { sectionId, orderedIds } = req.body;
-    if (!Array.isArray(orderedIds)) {
-      return res.status(400).json({ message: 'orderedIds array is required' });
+    if (!Array.isArray(orderedIds) || !orderedIds.every(isValidObjectIdString)) {
+      return res.status(400).json({ message: 'orderedIds must be an array of valid template IDs' });
+    }
+    if (sectionId && !isValidObjectIdString(sectionId)) {
+      return res.status(400).json({ message: 'Invalid sectionId' });
     }
 
     const updates = orderedIds.map((id, index) =>
@@ -608,7 +619,7 @@ router.post('/reorder', authenticate, loadAppUser, requireRole('bakery_staff', '
     );
     await Promise.all(updates);
 
-    const updated = await Template.find(sectionId ? { sectionId } : {}).sort({ order: 1 }).lean();
+    const updated = await Template.find(sectionId ? { sectionId: { $eq: sectionId } } : {}).sort({ order: 1 }).lean();
     return res.json(updated);
   } catch (error) {
     console.error('Failed to reorder templates:', error);

@@ -44,7 +44,12 @@ async function submitBlueprint(req, res) {
   let record;
   let readySaved = false;
   try {
-    const platform = await Platform.findOne({ slug: body.platformSlug || 'mamshie-bakery', isActive: true });
+    const rawPlatformSlug = body.platformSlug;
+    if (rawPlatformSlug !== undefined && rawPlatformSlug !== null && typeof rawPlatformSlug !== 'string') {
+      return res.status(400).json({ message: 'Invalid bakery identifier.' });
+    }
+    const platformSlug = (rawPlatformSlug && rawPlatformSlug.trim()) || 'mamshie-bakery';
+    const platform = await Platform.findOne({ slug: { $eq: platformSlug }, isActive: true });
     if (!platform) return res.status(404).json({ message: 'Bakery not found.' });
     if (platform.maintenanceMode?.isWebsiteOff) {
       return res.status(403).json({

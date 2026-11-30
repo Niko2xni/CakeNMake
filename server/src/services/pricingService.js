@@ -15,7 +15,10 @@ function customerItem(item) {
 
 async function resolvePlatform(platformSlug) {
   if (!platformSlug) return Platform.findOne({ slug: 'mamshie-bakery' });
-  return Platform.findOne({ slug: platformSlug });
+  if (typeof platformSlug !== 'string') return null;
+  const normalizedSlug = platformSlug.trim();
+  if (!/^[a-z0-9-]+$/i.test(normalizedSlug)) return null;
+  return Platform.findOne({ slug: { $eq: normalizedSlug } });
 }
 
 async function getActivePriceBook(platformId, now = new Date()) {

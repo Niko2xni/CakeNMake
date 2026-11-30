@@ -86,7 +86,9 @@ async function listReservations(req, res) {
     const { status } = req.query;
 
     const filter = { platform: req.platformId };
-    if (status && status !== 'all') filter.status = status;
+    if (typeof status === 'string' && status && status !== 'all') {
+      filter.status = { $eq: status };
+    }
 
     const reservations = await Reservation.find(filter)
       .populate('user', 'displayName email')
@@ -205,10 +207,14 @@ const Platform = require('../models/Platform');
 
 async function getBookedDates(req, res) {
   try {
-    const platformSlug = req.query.platform || 'mamshie-bakery';
+    const rawPlatform = req.query.platform;
+    if (rawPlatform !== undefined && typeof rawPlatform !== 'string') {
+      return res.status(400).json({ message: 'Invalid bakery identifier.' });
+    }
+    const platformSlug = (rawPlatform && rawPlatform.trim()) || 'mamshie-bakery';
     const query = mongoose.isValidObjectId(platformSlug)
-      ? { $or: [{ _id: platformSlug }, { slug: platformSlug }], isActive: true }
-      : { slug: platformSlug, isActive: true };
+      ? { $or: [{ _id: { $eq: platformSlug } }, { slug: { $eq: platformSlug } }], isActive: true }
+      : { slug: { $eq: platformSlug }, isActive: true };
     const platform = await Platform.findOne(query);
     if (!platform) {
       return res.status(404).json({ message: 'Bakery not found.' });

@@ -59,7 +59,7 @@ export default function Profile() {
 
   const isGoogleConnected = Boolean(
     providerData.some((profile) => profile.providerId === 'google.com') ||
-    account?.providers?.includes('google.com')
+    (Array.isArray(account?.providers) && account.providers.includes('google.com'))
   );
   const isEmailConnected = Boolean(
     account?.providers?.includes('email-otp') ||
@@ -281,7 +281,8 @@ export default function Profile() {
         await accountApi.disconnectEmailOtp();
         const syncedAccount = await refreshAccount();
 
-        const hasGoogle = providerData.some((p) => p.providerId === 'google.com') || Boolean(syncedAccount?.providers?.includes('google.com'));
+        const hasGoogle = providerData.some((p) => p.providerId === 'google.com')
+          || (Array.isArray(syncedAccount?.providers) && syncedAccount.providers.includes('google.com'));
 
         if (!hasGoogle) {
           // No accounts connected to this website anymore - kick user out

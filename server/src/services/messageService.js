@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Message = require('../models/Message');
 const Conversation = require('../models/Conversation');
 const { findAccessibleConversation, httpError } = require('./conversationAccessService');
@@ -58,7 +59,10 @@ async function createMessage({ account, conversationId, text, clientMessageId, r
 
   let replyMessage = null;
   if (replyTo) {
-    replyMessage = await Message.findOne({ _id: replyTo, conversation: conversation._id, moderation: { $nin: ['held', 'rejected'] } }).select('_id');
+    if (typeof replyTo !== 'string' || !mongoose.isValidObjectId(replyTo)) {
+      throw httpError(400, 'INVALID_REPLY', 'The replied-to message was not found.');
+    }
+    replyMessage = await Message.findOne({ _id: { $eq: replyTo }, conversation: conversation._id, moderation: { $nin: ['held', 'rejected'] } }).select('_id');
     if (!replyMessage) throw httpError(400, 'INVALID_REPLY', 'The replied-to message was not found.');
   }
   const screening = await screenMessage(account, conversation._id, clientMessageId, normalizedText);
