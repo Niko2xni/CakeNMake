@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Design = require('../models/Design');
 const Reservation = require('../models/Reservation');
+const { isValidObjectIdString } = require('../utils/validation');
 const {
   createThumbnailUploadSignature: buildThumbnailUploadSignature,
   deleteTrustedThumbnail,
@@ -29,7 +30,7 @@ function ownedDesignFilter(req, id = req.params.id) {
 }
 
 function invalidDesignId(req, res) {
-  if (mongoose.isValidObjectId(req.params.id)) return false;
+  if (isValidObjectIdString(req.params.id)) return false;
   res.status(400).json({ message: 'Invalid design ID' });
   return true;
 }

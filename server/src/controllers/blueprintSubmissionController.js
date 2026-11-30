@@ -19,7 +19,7 @@ async function submitBlueprint(req, res) {
 
   const body = req.body || {};
   const { submissionId, designName, deliveryDate, designSnapshot, quoteSnapshot, pdfBase64 } = body;
-  if (!/^[a-zA-Z0-9_-]{16,100}$/.test(submissionId || '')
+  if (typeof submissionId !== 'string' || !/^[a-zA-Z0-9_-]{16,100}$/.test(submissionId)
     || typeof designName !== 'string' || !designName.trim() || designName.length > 200
     || typeof deliveryDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(deliveryDate)
     || Number.isNaN(new Date(deliveryDate).getTime())
@@ -56,7 +56,7 @@ async function submitBlueprint(req, res) {
         message: 'Checkout is temporarily unavailable because the website is in maintenance mode. Please try again later.',
       });
     }
-    const key = { platform: platform._id, submissionId };
+    const key = { platform: platform._id, submissionId: { $eq: submissionId } };
     const existing = await Blueprint.findOne(key);
     if (existing) {
       if (req.user && String(existing.customer) !== String(req.user._id)) return res.status(403).json({ message: 'Submission belongs to another account.' });

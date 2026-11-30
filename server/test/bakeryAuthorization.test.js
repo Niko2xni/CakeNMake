@@ -25,14 +25,15 @@ function createResponse() {
 afterEach(() => mock.restoreAll());
 
 test('reservation status updates use the trusted platform membership', async () => {
+  const reservationId = '6b0d87eb77cda309fd85b001';
   let capturedFilter;
   mock.method(Reservation, 'findOneAndUpdate', async (filter) => {
     capturedFilter = filter;
-    return { _id: 'reservation-1', status: 'completed' };
+    return { _id: reservationId, status: 'completed' };
   });
 
   const req = {
-    params: { id: 'reservation-1' },
+    params: { id: reservationId },
     platformId: 'trusted-platform',
     body: {
       status: 'completed',
@@ -45,14 +46,15 @@ test('reservation status updates use the trusted platform membership', async () 
 
   assert.equal(res.statusCode, 200);
   assert.deepEqual(capturedFilter, {
-    _id: 'reservation-1',
+    _id: reservationId,
     platform: 'trusted-platform',
   });
 });
 
 test('pricing updates are platform-scoped and audit the authenticated actor', async () => {
+  const presetId = '6b0d87eb77cda309fd85b002';
   const preset = {
-    _id: 'preset-1',
+    _id: presetId,
     name: 'Base Price',
     price: 100,
     save: mock.fn(async () => {}),
@@ -70,7 +72,7 @@ test('pricing updates are platform-scoped and audit the authenticated actor', as
   });
 
   const req = {
-    params: { id: 'preset-1' },
+    params: { id: presetId },
     platformId: 'trusted-platform',
     user: { _id: 'authenticated-user' },
     body: {
@@ -85,12 +87,12 @@ test('pricing updates are platform-scoped and audit the authenticated actor', as
 
   assert.equal(res.statusCode, 200);
   assert.deepEqual(capturedPresetFilter, {
-    _id: 'preset-1',
+    _id: presetId,
     platform: 'trusted-platform',
   });
   assert.deepEqual(capturedAudit, {
     platform: 'trusted-platform',
-    pricingPreset: 'preset-1',
+    pricingPreset: presetId,
     changedBy: 'authenticated-user',
     componentName: 'Base Price',
     oldPrice: 100,

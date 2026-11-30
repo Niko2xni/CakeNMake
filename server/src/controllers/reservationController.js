@@ -3,10 +3,11 @@ const Conversation = require('../models/Conversation');
 const { serializeConversation } = require('./conversationController');
 const { sendOrderCompletedEmail } = require('../services/reservationEmailService');
 const mongoose = require('mongoose');
+const { isValidObjectIdString } = require('../utils/validation');
 
 async function recordDownPayment(req, res) {
   const { amount, method, reference } = req.body || {};
-  if (!mongoose.isValidObjectId(req.params.id) || typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0
+  if (!isValidObjectIdString(req.params.id) || typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0
     || !Number.isSafeInteger(Math.round(amount * 100)) || Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001
     || !['gcash', 'cash', 'bank_transfer', 'other'].includes(method)
     || typeof reference !== 'string' || !reference.trim() || reference.length > 200) {
@@ -61,7 +62,7 @@ async function recordDownPayment(req, res) {
 
 async function openChat(req, res) {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Invalid reservation ID.' });
+    if (!isValidObjectIdString(req.params.id)) return res.status(400).json({ message: 'Invalid reservation ID.' });
     const reservation = await Reservation.findOne({ _id: req.params.id, platform: req.platformId });
     if (!reservation) return res.status(404).json({ message: 'Reservation not found.' });
     const key = { customer: reservation.user, platform: reservation.platform };
@@ -104,6 +105,9 @@ async function listReservations(req, res) {
 // GET /api/bakery/reservations/:id
 async function getReservation(req, res) {
   try {
+    if (!isValidObjectIdString(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid reservation ID.' });
+    }
     const reservation = await Reservation.findOne({ _id: req.params.id, platform: req.platformId })
       .populate('user', 'displayName email')
       .populate('design');
@@ -120,11 +124,15 @@ async function updateStatus(req, res) {
   try {
     const { status } = req.body;
 
+    if (!isValidObjectIdString(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid reservation ID.' });
+    }
+
     // Status transitions allowed:
     // 1. In Production -> Completed (normal completion by bakery)
     // 2. Completed -> Confirmed or In-Production (admin/staff fallback if marked completed by mistake)
     const allowedStatuses = ['completed', 'in_production', 'confirmed'];
-    if (!allowedStatuses.includes(status)) {
+    if (typeof status !== 'string' || !allowedStatuses.includes(status)) {
       return res.status(400).json({
         message: 'Invalid status. Allowed statuses are "completed", "in_production", or "confirmed".',
       });

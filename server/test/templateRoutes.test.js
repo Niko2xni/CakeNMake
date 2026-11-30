@@ -228,9 +228,10 @@ test('DELETE /drafts/:id reverts an updated template back to its live state', as
   const handler = getRouteHandler('/drafts/:id', 'delete');
   const res = mockRes();
 
+  const templateId = '6b0d87eb77cda309fd85b003';
   let saved = false;
   const mockTemplateDoc = {
-    _id: 'd2',
+    _id: templateId,
     name: 'Berry Bliss v2',
     priceMinor: 180000,
     pendingAction: 'update',
@@ -246,7 +247,7 @@ test('DELETE /drafts/:id reverts an updated template back to its live state', as
 
   mock.method(Template, 'findById', async () => mockTemplateDoc);
 
-  await handler({ params: { id: 'd2' } }, res);
+  await handler({ params: { id: templateId } }, res);
 
   assert.equal(res.statusCode, 200);
   assert.equal(mockTemplateDoc.name, 'Berry Bliss');

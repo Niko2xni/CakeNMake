@@ -1,14 +1,11 @@
 const express = require('express');
-const mongoose = require('mongoose');
 const router = express.Router();
 const Template = require('../models/Template');
 const TemplateSection = require('../models/TemplateSection');
 const authenticate = require('../middleware/authenticate');
 const { loadAppUser, requireRole } = require('../middleware/authorize');
 const { createTemplateUploadSignature } = require('../config/cloudinary');
-
-const isValidObjectIdString = (value) =>
-  typeof value === 'string' && mongoose.isValidObjectId(value);
+const { isValidObjectIdString } = require('../utils/validation');
 
 let ensureDefaultSectionsPromise = null;
 
@@ -109,6 +106,9 @@ router.get('/public', async (req, res) => {
 // GET /api/templates/:id - Get a single template
 router.get('/public/:id', async (req, res) => {
   try {
+    if (!isValidObjectIdString(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid template ID' });
+    }
     const template = await Template.findById(req.params.id).lean();
     if (!template) {
       return res.status(404).json({ message: 'Template not found' });
@@ -175,6 +175,9 @@ router.post('/sections', authenticate, loadAppUser, requireRole('bakery_staff', 
 // PUT /api/bakery/templates/sections/:id - Update section name or order
 router.put('/sections/:id', authenticate, loadAppUser, requireRole('bakery_staff', 'bakery_admin', 'platform_admin'), async (req, res) => {
   try {
+    if (!isValidObjectIdString(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid section ID' });
+    }
     const { name, order } = req.body;
     const update = {};
     if (name !== undefined) update.name = name.trim();
@@ -194,12 +197,15 @@ router.put('/sections/:id', authenticate, loadAppUser, requireRole('bakery_staff
 // DELETE /api/bakery/templates/sections/:id - Delete section
 router.delete('/sections/:id', authenticate, loadAppUser, requireRole('bakery_staff', 'bakery_admin', 'platform_admin'), async (req, res) => {
   try {
+    if (!isValidObjectIdString(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid section ID' });
+    }
     const section = await TemplateSection.findByIdAndDelete(req.params.id);
     if (!section) {
       return res.status(404).json({ message: 'Section not found' });
     }
     // Delete associated templates or reassign
-    await Template.deleteMany({ sectionId: req.params.id });
+    await Template.deleteMany({ sectionId: { $eq: req.params.id } });
     return res.json({ message: 'Section deleted', deletedId: req.params.id });
   } catch (error) {
     console.error('Failed to delete section:', error);
@@ -289,6 +295,9 @@ router.get('/drafts', authenticate, loadAppUser, requireRole('bakery_staff', 'ba
 // DELETE /api/bakery/templates/drafts/:id - Discard / Revert a single specific drafted edit
 router.delete('/drafts/:id', authenticate, loadAppUser, requireRole('bakery_staff', 'bakery_admin', 'platform_admin'), async (req, res) => {
   try {
+    if (!isValidObjectIdString(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid template ID' });
+    }
     const template = await Template.findById(req.params.id);
     if (!template) {
       return res.status(404).json({ message: 'Draft template not found' });
@@ -500,6 +509,9 @@ router.post('/', authenticate, loadAppUser, requireRole('bakery_staff', 'bakery_
 // PUT /api/bakery/templates/:id - Update template (drafted for 10 PM, snapshots original state)
 router.put('/:id', authenticate, loadAppUser, requireRole('bakery_staff', 'bakery_admin', 'platform_admin'), async (req, res) => {
   try {
+    if (!isValidObjectIdString(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid template ID' });
+    }
     const {
       name,
       description,
@@ -580,6 +592,9 @@ router.put('/:id', authenticate, loadAppUser, requireRole('bakery_staff', 'baker
 // DELETE /api/bakery/templates/:id - Delete template immediately
 router.delete('/:id', authenticate, loadAppUser, requireRole('bakery_staff', 'bakery_admin', 'platform_admin'), async (req, res) => {
   try {
+    if (!isValidObjectIdString(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid template ID' });
+    }
     const existing = await Template.findById(req.params.id);
     if (!existing) {
       return res.status(404).json({ message: 'Template not found' });
