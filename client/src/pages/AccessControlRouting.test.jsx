@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, Navigate } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import RoleRoute from '@/components/RoleRoute';
+import Designer from '@/pages/Designer';
 import { useAuth } from '@/lib/AuthContext';
 
 const mockSession = vi.hoisted(() => ({
@@ -19,20 +20,14 @@ vi.mock('@/lib/AuthContext', () => ({
   useAuth: () => mockSession,
 }));
 
+vi.mock('@/pages/DesignerWorkSpace', () => ({
+  default: ({ isGuestPage = false }) => (
+    <div>{isGuestPage ? 'Guest Designer Page' : 'Original Designer Workspace'}</div>
+  ),
+}));
+
 // Dummy component representations
 const LandingDummy = () => <div>Landing Page</div>;
-const GuestDesignerDummy = () => {
-  const { account, isAuthenticated, isLoadingAuth } = useAuth();
-  if (!isLoadingAuth && isAuthenticated && account) {
-    if (account.role === 'customer') {
-      return <Navigate to="/designer" replace />;
-    }
-    if (['bakery_staff', 'bakery_admin', 'platform_admin'].includes(account.role)) {
-      return <Navigate to="/bakery/orders" replace />;
-    }
-  }
-  return <div>Guest Designer Page</div>;
-};
 const OriginalDesignerDummy = () => <div>Original Designer Workspace</div>;
 const ClientHomeDummy = () => <div>Client Home Dashboard</div>;
 const BakeryOrdersDummy = () => <div>Bakery Orders Dashboard</div>;
@@ -50,7 +45,7 @@ function TestApp({ initialEntry = '/' }) {
     <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
         <Route path="/" element={<LandingDummy />} />
-        <Route path="/guest-designer" element={<GuestDesignerDummy />} />
+        <Route path="/guest-designer" element={<Designer />} />
         <Route path="/login" element={<LoginDummy />} />
 
         {/* Original designer workspace: only logged in client accounts can access */}
@@ -175,15 +170,63 @@ describe('Access Control and Routing Specifications', () => {
       expect(screen.queryByText('Original Designer Workspace')).not.toBeInTheDocument();
     });
 
-    it('redirects bakery admin account from guest designer to /bakery/orders', () => {
+    it('allows bakery admin account to access guest designer in guest mode', () => {
       render(<TestApp initialEntry="/guest-designer" />);
-      expect(screen.getByText('Bakery Orders Dashboard')).toBeInTheDocument();
-      expect(screen.queryByText('Guest Designer Page')).not.toBeInTheDocument();
+      expect(screen.getByText('Guest Designer Page')).toBeInTheDocument();
+      expect(screen.queryByText('Bakery Orders Dashboard')).not.toBeInTheDocument();
     });
 
     it('redirects bakery admin account from /login to /bakery/orders', () => {
       render(<TestApp initialEntry="/login" />);
       expect(screen.getByText('Bakery Orders Dashboard')).toBeInTheDocument();
+    });
+  });
+
+  describe('Logged-in Bakery Staff and Platform Admin Accounts', () => {
+    it('allows bakery staff account to access guest designer in guest mode', () => {
+      Object.assign(mockSession, {
+        account: { id: 'staff-1', role: 'bakery_staff', displayName: 'Bakery Staff' },
+        isAuthenticated: true,
+      });
+      render(<TestApp initialEntry="/guest-designer" />);
+      expect(screen.getByText('Guest Designer Page')).toBeInTheDocument();
+      expect(screen.queryByText('Bakery Orders Dashboard')).not.toBeInTheDocument();
+    });
+
+    it('blocks bakery staff account from /designer and /client and redirects to /bakery/orders', () => {
+      Object.assign(mockSession, {
+        account: { id: 'staff-1', role: 'bakery_staff', displayName: 'Bakery Staff' },
+        isAuthenticated: true,
+      });
+      render(<TestApp initialEntry="/designer" />);
+      expect(screen.getByText('Bakery Orders Dashboard')).toBeInTheDocument();
+      expect(screen.queryByText('Original Designer Workspace')).not.toBeInTheDocument();
+    });
+
+    it('blocks bakery staff account from /client and redirects to /bakery/orders', () => {
+      Object.assign(mockSession, {
+        account: { id: 'staff-1', role: 'bakery_staff', displayName: 'Bakery Staff' },
+        isAuthenticated: true,
+      });
+      render(<TestApp initialEntry="/client" />);
+      expect(screen.getByText('Bakery Orders Dashboard')).toBeInTheDocument();
+      expect(screen.queryByText('Client Home Dashboard')).not.toBeInTheDocument();
+    });
+
+    it('allows platform admin account to access guest designer while blocking /designer and /client', () => {
+      Object.assign(mockSession, {
+        account: { id: 'platform-1', role: 'platform_admin', displayName: 'Platform Admin' },
+        isAuthenticated: true,
+      });
+      render(<TestApp initialEntry="/guest-designer" />);
+      expect(screen.getByText('Guest Designer Page')).toBeInTheDocument();
+      expect(screen.queryByText('Bakery Orders Dashboard')).not.toBeInTheDocument();
+
+      render(<TestApp initialEntry="/designer" />);
+      expect(screen.getByText('Bakery Orders Dashboard')).toBeInTheDocument();
+
+      render(<TestApp initialEntry="/client" />);
+      expect(screen.getAllByText('Bakery Orders Dashboard').length).toBeGreaterThanOrEqual(1);
     });
   });
 });
