@@ -54,7 +54,7 @@ The staff Overview and customer support page refresh every 30 seconds and have m
 
 ## Checkout and existing data
 
-The current checkout is simulated and submits a blueprint; it does not create a real payment or a new Reservation record. Submission now requires a signed-in customer so restrictions can be enforced on the server. New blueprints record the authenticated customer as owner. Staff can still view older guest demo records, but those records cannot safely be assigned to a customer based on a matching name.
+The current checkout is simulated: it does not create a real payment, but authenticated customer checkout submits a private blueprint and creates a Reservation record under Awaiting Payment. Submission requires a signed-in customer so restrictions can be enforced on the server. New blueprints record the authenticated customer as owner. Staff can still view older guest demo records, but those records cannot safely be assigned to a customer based on a matching name.
 
 Existing users are unrestricted by default, and older messages are treated as approved. No existing order, message, or payment record is deleted by moderation.
 
