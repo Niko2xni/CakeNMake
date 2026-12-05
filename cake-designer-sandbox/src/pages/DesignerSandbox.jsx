@@ -577,6 +577,7 @@ export default function DesignerSandbox() {
             expandedSections={expandedSections}
             onExpandedSectionsChange={setExpandedSections}
             onWarning={handlePlacementBlocked}
+            aiStaticReply="Please try the website instead to try the AI experience."
           />
         </div>
       </div>

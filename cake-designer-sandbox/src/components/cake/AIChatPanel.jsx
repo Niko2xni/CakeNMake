@@ -23,13 +23,15 @@ const GREETING = {
 
 const MAX_TOOL_TURNS = 6;
 
-export default function AIChatPanel({ config, onChange, quote, session, active = true, onThinkingChange, readOnly = false }) {
+export default function AIChatPanel({ config, onChange, quote, session, active = true, onThinkingChange, readOnly = false, staticReply = null }) {
   // `history` is the raw Anthropic-format message array sent back to the
   // API each turn. `display` is the simplified { role, content, changes? }
   // shape the bubbles below render — a tool_use/tool_result turn is never
   // shown to the person literally; only the assistant's reply is rendered.
   const [localHistory, setLocalHistory] = useState([]);
-  const [localDisplay, setLocalDisplay] = useState([GREETING]);
+  const [localDisplay, setLocalDisplay] = useState(() => [
+    staticReply ? { role: 'assistant', content: staticReply } : GREETING,
+  ]);
   const [localInput, setLocalInput] = useState('');
   const [localThinking, setLocalThinking] = useState(false);
   const { history, display, input, thinking, setHistory, setDisplay, setInput, setThinking } = session || {
@@ -99,6 +101,10 @@ export default function AIChatPanel({ config, onChange, quote, session, active =
     setMediaError('');
     setInput('');
     setDisplay((prev) => [...prev, { role: 'user', content: msg + (attachment ? `\nReference: ${attachment.name}` : '') }]);
+    if (staticReply) {
+      setDisplay((prev) => [...prev, { role: 'assistant', content: staticReply }]);
+      return;
+    }
     setThinking(true);
 
     // The greeting and its two clickable questions only exist in `display`; the
@@ -242,7 +248,7 @@ export default function AIChatPanel({ config, onChange, quote, session, active =
                       a: ({ children }) => <span>{children}</span>,
                       img: () => null,
                     }}>{msg.content}</ReactMarkdown>
-                    {i === 0 && display.length === 1 && (
+                    {!staticReply && i === 0 && display.length === 1 && (
                       <div className="mt-2 flex flex-col gap-1.5">
                         {SUGGESTIONS.map((s) => (
                           <button

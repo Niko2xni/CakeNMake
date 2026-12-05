@@ -66,6 +66,7 @@ export default function ToolPanel({
   onExpandedSectionsChange,
   onClose,
   onWarning,
+  aiStaticReply = null,
 }) {
   const [internalAiThinking, setInternalAiThinking] = useState(false);
   const isAiBusy = Boolean(aiChatSession?.thinking || internalAiThinking);
@@ -603,6 +604,7 @@ export default function ToolPanel({
               session={aiChatSession}
               active={modeUi === 'ai'}
               onThinkingChange={setInternalAiThinking}
+              staticReply={aiStaticReply}
             />
           </div>
           {modeUi !== 'ai' && (
