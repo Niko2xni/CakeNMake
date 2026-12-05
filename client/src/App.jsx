@@ -11,6 +11,7 @@ import RoleRoute from '@/components/RoleRoute';
 import ScrollToTop from './components/ScrollToTop';
 import DesignerWorkSpace from '@/pages/DesignerWorkSpace';
 import Designer from '@/pages/Designer';
+import DesignerSandbox from '@/pages/DesignerSandbox';
 import Landing from '@/pages/Landing';
 import ClientHome from '@/pages/Client/Home';
 import Profile from '@/pages/Client/Profile';
@@ -88,6 +89,7 @@ const AuthenticatedApp = () => {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/guest-designer" element={<Designer />} />
+        <Route path="/sandbox" element={<DesignerSandbox />} />
 
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />

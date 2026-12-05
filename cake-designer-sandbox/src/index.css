@@ -1,0 +1,192 @@
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;500;600;700&family=Baloo+2:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --cake-bg:        #1a0f00;
+    --cake-gold:      #E3A14D;
+    --cake-cream:     #F8E9B9;
+    --cake-brown:     #C07828;
+    --cake-text:      #FFF5E0;
+    --cake-muted:     rgba(255,245,224,0.5);
+
+    --background: 30 50% 97%;
+    --foreground: 340 30% 15%;
+    --card: 0 0% 100%;
+    --card-foreground: 340 30% 15%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 340 30% 15%;
+    --primary: 340 82% 62%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 45 100% 85%;
+    --secondary-foreground: 35 60% 30%;
+    --muted: 30 30% 93%;
+    --muted-foreground: 340 10% 45%;
+    --accent: 170 60% 75%;
+    --accent-foreground: 170 60% 15%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 340 20% 88%;
+    --input: 340 20% 88%;
+    --ring: 340 82% 62%;
+    --chart-1: 340 82% 62%;
+    --chart-2: 170 60% 55%;
+    --chart-3: 45 100% 65%;
+    --chart-4: 280 60% 65%;
+    --chart-5: 200 80% 60%;
+    --radius: 1rem;
+    --font-heading: 'Baloo 2', cursive, ui-sans-serif, system-ui, sans-serif;
+    --font-body: 'Fredoka', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Baloo 2', cursive, ui-sans-serif, system-ui, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  .dark {
+    --background: 340 20% 8%;
+    --foreground: 30 50% 95%;
+    --card: 340 20% 12%;
+    --card-foreground: 30 50% 95%;
+    --popover: 340 20% 12%;
+    --popover-foreground: 30 50% 95%;
+    --primary: 340 82% 62%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 45 40% 25%;
+    --secondary-foreground: 45 100% 85%;
+    --muted: 340 15% 18%;
+    --muted-foreground: 340 10% 60%;
+    --accent: 170 40% 30%;
+    --accent-foreground: 170 60% 85%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 340 15% 20%;
+    --input: 340 15% 20%;
+    --ring: 340 82% 62%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-body;
+  }
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+}
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cn-designer-tool-panel button:not(:disabled) {
+  cursor: pointer;
+}
+
+.cn-designer-tool-panel button:disabled {
+  cursor: not-allowed;
+}
+
+.cn-designer-tool-panel button * {
+  pointer-events: none;
+  cursor: inherit;
+}
+
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--primary) / 0.5) hsl(var(--muted) / 0.3);
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: hsl(var(--muted) / 0.3);
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: hsl(var(--primary) / 0.5);
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--primary) / 0.8);
+}
+
+.no-scrollbar {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.no-scrollbar::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar-button,
+.no-scrollbar::-webkit-scrollbar-thumb,
+.no-scrollbar::-webkit-scrollbar-track,
+.no-scrollbar::-webkit-scrollbar-corner {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+
+.pricing-modal-scroll {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.pricing-modal-scroll::-webkit-scrollbar,
+.pricing-modal-scroll::-webkit-scrollbar-button,
+.pricing-modal-scroll::-webkit-scrollbar-thumb,
+.pricing-modal-scroll::-webkit-scrollbar-track,
+.pricing-modal-scroll::-webkit-scrollbar-corner {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+
+@media (min-width: 768px) and (pointer: fine) {
+  .pricing-modal-scroll {
+    scrollbar-width: thin !important;
+    scrollbar-color: hsl(var(--primary) / 0.5) hsl(var(--muted) / 0.3) !important;
+  }
+  .pricing-modal-scroll::-webkit-scrollbar {
+    display: block !important;
+    width: 6px !important;
+    height: 6px !important;
+  }
+  .pricing-modal-scroll::-webkit-scrollbar-button {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+  .pricing-modal-scroll::-webkit-scrollbar-track {
+    background: hsl(var(--muted) / 0.3) !important;
+    border-radius: 9999px !important;
+  }
+  .pricing-modal-scroll::-webkit-scrollbar-thumb {
+    background: hsl(var(--primary) / 0.5) !important;
+    border-radius: 9999px !important;
+  }
+  .pricing-modal-scroll::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--primary) / 0.8) !important;
+  }
+}
