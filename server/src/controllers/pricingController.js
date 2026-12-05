@@ -1,5 +1,6 @@
 const PricingPreset = require('../models/PricingPreset');
 const PricingChangeLog = require('../models/PricingChangeLog');
+const { isValidObjectIdString } = require('../utils/validation');
 
 // GET /api/bakery/pricing
 async function listPresets(req, res) {
@@ -16,10 +17,13 @@ async function updatePresetPrice(req, res) {
   try {
     const { price, reason } = req.body;
 
-    if (typeof price !== 'number' || price < 0) {
+    if (!isValidObjectIdString(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid pricing preset ID' });
+    }
+    if (typeof price !== 'number' || !Number.isFinite(price) || price < 0) {
       return res.status(400).json({ message: 'Price must be a non-negative number' });
     }
-    if (!reason || !reason.trim()) {
+    if (typeof reason !== 'string' || !reason.trim()) {
       return res.status(400).json({ message: 'A reason is required for every price change' });
     }
 

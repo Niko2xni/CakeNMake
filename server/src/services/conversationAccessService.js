@@ -29,11 +29,12 @@ function canAccessConversation(account, conversation) {
 }
 
 async function findAccessibleConversation(account, conversationId, { populate = false } = {}) {
-  if (!mongoose.isValidObjectId(conversationId)) {
+  const normalizedId = conversationId instanceof mongoose.Types.ObjectId ? conversationId.toString() : conversationId;
+  if (typeof normalizedId !== 'string' || !mongoose.isValidObjectId(normalizedId)) {
     throw httpError(400, 'INVALID_CONVERSATION_ID', 'Invalid conversation ID.');
   }
 
-  const filter = { _id: conversationId };
+  const filter = { _id: { $eq: normalizedId } };
   if (account.role === 'customer') filter.customer = account._id;
   else {
     const platformId = accountPlatformId(account);
@@ -54,10 +55,13 @@ async function resolveCustomerPlatform(account, requestedPlatformId) {
   if (account.role !== 'customer') throw httpError(403, 'FORBIDDEN', 'Only customers can start conversations.');
 
   if (requestedPlatformId) {
-    if (!mongoose.isValidObjectId(requestedPlatformId)) {
+    const normalizedPlatformId = requestedPlatformId instanceof mongoose.Types.ObjectId
+      ? requestedPlatformId.toString()
+      : requestedPlatformId;
+    if (typeof normalizedPlatformId !== 'string' || !mongoose.isValidObjectId(normalizedPlatformId)) {
       throw httpError(400, 'INVALID_PLATFORM_ID', 'Invalid bakery ID.');
     }
-    const platform = await Platform.findOne({ _id: requestedPlatformId, isActive: true });
+    const platform = await Platform.findOne({ _id: { $eq: normalizedPlatformId }, isActive: true });
     if (!platform) throw httpError(404, 'PLATFORM_NOT_FOUND', 'Bakery not found.');
     return platform;
   }

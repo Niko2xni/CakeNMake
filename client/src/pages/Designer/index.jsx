@@ -7,14 +7,10 @@ export default function Designer() {
   const { account, isAuthenticated, isLoadingAuth } = useAuth();
   const location = useLocation();
 
-  // Logged in users cannot access guest designer page, redirect to customer workspace
-  if (!isLoadingAuth && isAuthenticated && account) {
-    if (account.role === 'customer') {
-      return <Navigate to={`/designer${location.search || ''}`} replace />;
-    }
-    if (['bakery_staff', 'bakery_admin', 'platform_admin'].includes(account.role)) {
-      return <Navigate to="/bakery/orders" replace />;
-    }
+  // Logged in customer accounts are redirected to their personal designer workspace;
+  // bakery staff and admins can preview the guest designer without being redirected away.
+  if (!isLoadingAuth && isAuthenticated && account?.role === 'customer') {
+    return <Navigate to={`/designer${location.search || ''}`} replace />;
   }
 
   return <DesignerWorkSpace isGuestPage={true} />;

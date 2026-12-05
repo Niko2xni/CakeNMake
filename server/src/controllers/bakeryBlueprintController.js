@@ -1,6 +1,7 @@
 const Blueprint = require('../models/Blueprint');
 const { cloudinary } = require('../config/cloudinary');
 const { blueprintPublicId } = require('../services/blueprintStorageService');
+const { isValidObjectIdString } = require('../utils/validation');
 
 async function listBlueprints(req, res) {
   try {
@@ -19,7 +20,7 @@ async function listBlueprints(req, res) {
 }
 
 async function getBlueprintAccess(req, res) {
-  if (!/^[a-f0-9]{24}$/i.test(req.params.id)) return res.status(400).json({ message: 'Invalid blueprint ID.' });
+  if (!isValidObjectIdString(req.params.id) || !/^[a-f0-9]{24}$/i.test(req.params.id)) return res.status(400).json({ message: 'Invalid blueprint ID.' });
   try {
     const record = await Blueprint.findOne({ _id: req.params.id, platform: req.platformId });
     if (!record) return res.status(404).json({ message: 'Blueprint not found.' });

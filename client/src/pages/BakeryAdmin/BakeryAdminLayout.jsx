@@ -13,9 +13,9 @@ function BakeryAdminLayoutContent() {
       <BakeryNavbar />
       <BakeryNotifications />
 
-      <main className="cn-bakery-content flex-1 min-w-0 h-[100dvh] overflow-y-auto p-6 sm:p-8 flex flex-col gap-6 bg-white pb-36 sm:pb-44">
+      <main className="cn-bakery-content flex-1 min-w-0 h-[100dvh] overflow-y-auto p-4 sm:p-6 flex flex-col gap-4 bg-white">
         {isControlPanelVisible && (
-          <div className="cn-bakery-control-panel-wrap w-full mb-4 animate-in fade-in slide-in-from-top-2 duration-200 shrink-0">
+          <div className="cn-bakery-control-panel-wrap w-full animate-in fade-in slide-in-from-top-2 duration-200 shrink-0">
             <BakeryControlPanelHeader onMinimize={closeControlPanel} />
           </div>
         )}
@@ -23,7 +23,7 @@ function BakeryAdminLayoutContent() {
           <Outlet />
         </div>
         {/* Blank space for mobile view below all pages */}
-        <div className="h-28 md:h-32 shrink-0 w-full pointer-events-none" aria-hidden="true" />
+        <div className="h-28 md:hidden shrink-0 w-full pointer-events-none" aria-hidden="true" />
       </main>
     </div>
   );

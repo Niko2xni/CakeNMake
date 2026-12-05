@@ -22,7 +22,12 @@ const handler = (fn) => async (req, res) => {
     res.status(error.code === 11000 ? 409 : error.status || 500).json({ code: error.code || 'MODERATION_FAILED', message: error.code === 11000 ? 'A request is already open. Refresh to view it.' : error.status ? error.message : 'Could not complete this request. Please retry.' });
   }
 };
-function id(value) { if (!mongoose.isValidObjectId(value)) throw httpError(400, 'INVALID_ID', 'Invalid record ID.'); return value; }
+function id(value) {
+  if (typeof value !== 'string' || !mongoose.isValidObjectId(value)) {
+    throw httpError(400, 'INVALID_ID', 'Invalid record ID.');
+  }
+  return new mongoose.Types.ObjectId(value);
+}
 function text(value, max = 1000) {
   if (typeof value !== 'string' || !value.trim() || value.trim().length > max) throw httpError(400, 'INVALID_TEXT', `Enter text between 1 and ${max} characters.`);
   return value.trim();

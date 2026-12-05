@@ -19,7 +19,7 @@ async function submitBlueprint(req, res) {
 
   const body = req.body || {};
   const { submissionId, designName, deliveryDate, designSnapshot, quoteSnapshot, pdfBase64 } = body;
-  if (!/^[a-zA-Z0-9_-]{16,100}$/.test(submissionId || '')
+  if (typeof submissionId !== 'string' || !/^[a-zA-Z0-9_-]{16,100}$/.test(submissionId)
     || typeof designName !== 'string' || !designName.trim() || designName.length > 200
     || typeof deliveryDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(deliveryDate)
     || Number.isNaN(new Date(deliveryDate).getTime())
@@ -44,14 +44,19 @@ async function submitBlueprint(req, res) {
   let record;
   let readySaved = false;
   try {
-    const platform = await Platform.findOne({ slug: body.platformSlug || 'mamshie-bakery', isActive: true });
+    const rawPlatformSlug = body.platformSlug;
+    if (rawPlatformSlug !== undefined && rawPlatformSlug !== null && typeof rawPlatformSlug !== 'string') {
+      return res.status(400).json({ message: 'Invalid bakery identifier.' });
+    }
+    const platformSlug = (rawPlatformSlug && rawPlatformSlug.trim()) || 'mamshie-bakery';
+    const platform = await Platform.findOne({ slug: { $eq: platformSlug }, isActive: true });
     if (!platform) return res.status(404).json({ message: 'Bakery not found.' });
     if (platform.maintenanceMode?.isWebsiteOff) {
       return res.status(403).json({
         message: 'Checkout is temporarily unavailable because the website is in maintenance mode. Please try again later.',
       });
     }
-    const key = { platform: platform._id, submissionId };
+    const key = { platform: platform._id, submissionId: { $eq: submissionId } };
     const existing = await Blueprint.findOne(key);
     if (existing) {
       if (req.user && String(existing.customer) !== String(req.user._id)) return res.status(403).json({ message: 'Submission belongs to another account.' });
@@ -111,7 +116,7 @@ async function submitBlueprint(req, res) {
 
       const orderPricingSnapshot = { ...pricing.buildQuote(designSnapshot, await pricing.getActivePriceBook(platform._id)), calculatedAt: new Date() };
       if (quoteSnapshot && quoteSnapshot.totalMinor !== orderPricingSnapshot.totalMinor) return res.status(409).json({ message: 'Cake pricing changed. Refresh the quote before checking out.' });
-      record = await Blueprint.create({ ...key, submissionHash, customer: req.user?._id || null, customerName, designName: designName.trim(), deliveryDate, designSnapshot, quoteSnapshot: quoteSnapshot || null, orderPricingSnapshot, paymentMode: 'simulated', paymentCompletedAt: new Date() });
+      record = await Blueprint.create({ platform: platform._id, submissionId, submissionHash, customer: req.user?._id || null, customerName, designName: designName.trim(), deliveryDate, designSnapshot, quoteSnapshot: quoteSnapshot || null, orderPricingSnapshot, paymentMode: 'simulated', paymentCompletedAt: new Date() });
     }
     record.pdf = await storage.uploadBlueprintPdf({ buffer, platformId: platform._id, blueprintId: record._id });
     record.status = 'ready';
